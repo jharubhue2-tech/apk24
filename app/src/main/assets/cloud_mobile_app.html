@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+<meta name="theme-color" content="#0d1117" />
+<meta name="mobile-web-app-capable" content="yes" />
+<title>Live24 Cloud Mobile App</title>
+<style>
+  :root { --bg:#0d1117; --card:#161b22; --border:#2b3340; --text:#f0f6fc; --muted:#8b949e; --green:#238636; --red:#da3633; --blue:#2f81f7; --amber:#d29922; }
+  * { box-sizing:border-box; font-family:system-ui,-apple-system,sans-serif; }
+  body { margin:0; background:var(--bg); color:var(--text); padding:12px; padding-bottom:44px; }
+  .wrap { max-width:580px; margin:0 auto; }
+  .top { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+  .title { font-size:1.15rem; font-weight:800; }
+  .badge { padding:5px 12px; border-radius:999px; font-size:0.78rem; font-weight:800; background:#262e3d; }
+  .badge.LIVE { background:#14532d; color:#4ade80; }
+  .badge.STARTING, .badge.RECONNECTING { background:#451a03; color:#fbbf24; }
+  .badge.ERROR { background:#450a0a; color:#f87171; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:13px; margin-bottom:11px; }
+  .ctitle { font-weight:700; font-size:0.95rem; margin-bottom:8px; }
+  .stats { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px; }
+  .st { background:#0d1117; border:1px solid #232a36; border-radius:10px; padding:9px; }
+  .st .l { font-size:0.68rem; color:var(--muted); text-transform:uppercase; }
+  .st .v { font-size:0.98rem; font-weight:700; margin-top:2px; }
+  .row { display:flex; gap:8px; margin-top:8px; }
+  button { border:none; border-radius:10px; padding:11px; font-weight:700; color:#fff; cursor:pointer; font-size:0.9rem; }
+  button:disabled { opacity:0.45; }
+  .b-green { background:var(--green); flex:1; }
+  .b-red { background:var(--red); flex:1; }
+  .b-blue { background:var(--blue); width:100%; }
+  .b-sm { padding:6px 10px; font-size:0.78rem; border-radius:8px; }
+  input, select { width:100%; background:#0d1117; border:1px solid var(--border); color:var(--text); border-radius:9px; padding:9px 10px; margin-top:5px; font-size:0.9rem; }
+  label.chk { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:0.84rem; margin-top:8px; }
+  label.chk input { width:auto; margin:0; }
+  .item { background:#0d1117; border:1px solid #242b38; border-radius:10px; padding:9px; margin-top:7px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .item.active { border-color:#4ade80; }
+  .meta { font-size:0.82rem; overflow:hidden; text-overflow:ellipsis; }
+  .sub { font-size:0.74rem; color:var(--muted); }
+  .prog { height:10px; background:#0d1117; border-radius:999px; overflow:hidden; margin-top:8px; display:none; }
+  .prog > div { height:100%; background:#4ade80; width:0%; }
+  .logs { background:#090c10; border:1px solid #222936; border-radius:10px; padding:9px; height:180px; overflow-y:auto; font-family:monospace; font-size:0.73rem; white-space:pre-wrap; color:#cbd5e1; }
+  .safe { background:#14532d; color:#4ade80; padding:8px 10px; border-radius:10px; font-size:0.8rem; font-weight:700; margin-bottom:10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <div class="title">Live24 Cloud Mobile</div>
+      <div class="sub">Oracle Free VPS 24/7 Controller</div>
+    </div>
+    <div id="badge" class="badge">OFFLINE</div>
+  </div>
+
+  <div class="safe">PC &amp; Phone Shutdown Safe: Stream runs on Oracle Cloud VPS 24/7!</div>
+
+  <div class="card">
+    <div class="ctitle">Cloud VPS Connection</div>
+    <input id="vpsUrl" placeholder="http://YOUR_VPS_IP:8900" />
+    <input id="vpsTok" type="password" placeholder="Access Token (from install_oracle_vps.sh)" />
+    <button class="b-blue" style="margin-top:8px;" onclick="saveConn()">Connect to Cloud VPS</button>
+    <div id="connMsg" class="sub" style="margin-top:5px;"></div>
+  </div>
+
+  <div class="card">
+    <div class="stats">
+      <div class="st"><div class="l">Cloud Uptime</div><div id="up" class="v">00:00:00</div></div>
+      <div class="st"><div class="l">Bitrate</div><div id="bit" class="v">-</div></div>
+      <div class="st"><div class="l">FPS / Speed</div><div id="fps" class="v">-</div></div>
+      <div class="st"><div class="l">VPS Free Disk</div><div id="disk" class="v">-</div></div>
+    </div>
+    <div id="activeVid" class="sub" style="margin-bottom:6px;">Active Cloud Video: -</div>
+    <div id="busyMsg" class="sub" style="color:#fbbf24;display:none;margin-bottom:6px;"></div>
+    <div class="row">
+      <button id="btnStart" class="b-green" onclick="act('start')">▶ Start 24/7</button>
+      <button id="btnStop" class="b-red" onclick="act('stop')">■ Stop</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="ctitle">Upload Recorded Video to Cloud VPS</div>
+    <input id="filePick" type="file" accept="video/*" />
+    <label class="chk"><input id="chkOpt" type="checkbox" checked /> Auto-Optimize on VPS (0% CPU Loop)</label>
+    <label class="chk"><input id="chkAuto" type="checkbox" checked /> Start / Restart 24/7 Live immediately</label>
+    <button id="btnUp" class="b-blue" style="margin-top:8px;" onclick="uploadVid()">Upload Video to Cloud VPS</button>
+    <div id="prog" class="prog"><div id="pbar"></div></div>
+    <div id="upMsg" class="sub" style="margin-top:5px;"></div>
+
+    <div class="ctitle" style="margin-top:12px;">Or Pull GCS / Direct Video URL to VPS:</div>
+    <input id="gcsUrl" placeholder="https://storage.googleapis.com/bucket/video.mp4" />
+    <button class="b-blue" style="margin-top:6px;background:#0ea5e9;" onclick="pullUrl()">Pull URL to Cloud VPS</button>
+
+    <div class="ctitle" style="margin-top:12px;">Videos on Cloud VPS (1-Tap Loop):</div>
+    <div id="vpsVideos" class="sub">Connect to load videos.</div>
+  </div>
+
+  <div class="card">
+    <div class="ctitle">Social Media Stream Keys (on VPS)</div>
+    <div id="targetsList"></div>
+    <div style="margin-top:10px;border-top:1px solid var(--border);padding-top:10px;">
+      <select id="tPlat" onchange="fillPreset()">
+        <option>Facebook Live</option>
+        <option>YouTube Live</option>
+        <option>Instagram Live</option>
+        <option>Twitch</option>
+        <option>Kick</option>
+        <option>Custom RTMP</option>
+      </select>
+      <input id="tName" value="Facebook Live" placeholder="Label" />
+      <input id="tUrl" value="rtmps://live-api-s.facebook.com:443/rtmp/" placeholder="RTMP URL" />
+      <input id="tKey" type="password" placeholder="Paste Stream Key" />
+      <button class="b-blue" style="margin-top:8px;" onclick="addTarget()">+ Add Platform to VPS</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="ctitle">Cloud Quality Settings</div>
+    <div class="row">
+      <select id="qMode" onchange="saveSet()">
+        <option value="copy">copy (0% CPU)</option>
+        <option value="encode">encode (Re-encode)</option>
+      </select>
+      <select id="qOri" onchange="saveSet()">
+        <option value="16:9">16:9 Landscape</option>
+        <option value="9:16">9:16 Portrait</option>
+      </select>
+    </div>
+    <div class="row">
+      <select id="qRes" onchange="saveSet()">
+        <option value="480p">480p</option>
+        <option value="720p">720p</option>
+        <option value="1080p">1080p</option>
+      </select>
+      <select id="qBit" onchange="saveSet()">
+        <option value="1500k">1500k</option>
+        <option value="2500k">2500k</option>
+        <option value="3500k">3500k</option>
+        <option value="4500k">4500k</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="ctitle">Cloud VPS Live Logs</div>
+    <div id="logs" class="logs">Waiting for connection...</div>
+  </div>
+</div>
+
+<script>
+const PRESETS = {
+  "Facebook Live": "rtmps://live-api-s.facebook.com:443/rtmp/",
+  "YouTube Live": "rtmp://a.rtmp.youtube.com/live2/",
+  "Instagram Live": "rtmps://live-upload.instagram.com:443/rtmp/",
+  "Twitch": "rtmp://live.twitch.tv/app/",
+  "Kick": "rtmps://fa723fc1b171.global-contribute.live-video.net/app/",
+  "Custom RTMP": ""
+};
+const defaultOrigin = location.protocol.startsWith('http') ? location.origin : '';
+let baseUrl = (localStorage.getItem('l24_cloud_url') || defaultOrigin).replace(/\/$/, '');
+let tok = localStorage.getItem('l24_cloud_tok') || '';
+document.getElementById('vpsUrl').value = baseUrl;
+document.getElementById('vpsTok').value = tok;
+
+function saveConn() {
+  baseUrl = document.getElementById('vpsUrl').value.trim().replace(/\/$/, '');
+  tok = document.getElementById('vpsTok').value.trim();
+  localStorage.setItem('l24_cloud_url', baseUrl);
+  localStorage.setItem('l24_cloud_tok', tok);
+  refresh(); loadVideos();
+}
+function fillPreset() {
+  const p = document.getElementById('tPlat').value;
+  document.getElementById('tName').value = p;
+  if (PRESETS[p]) document.getElementById('tUrl').value = PRESETS[p];
+}
+function fmt(s) {
+  return [Math.floor(s/3600), Math.floor((s%3600)/60), s%60].map(n => String(n).padStart(2,'0')).join(':');
+}
+async function api(path, method='GET', body=null) {
+  if (!baseUrl) throw new Error('Enter VPS URL');
+  const headers = { 'X-Cloud-Token': tok };
+  const opts = { method, headers };
+  if (body !== null) { headers['Content-Type']='application/json'; opts.body=JSON.stringify(body); }
+  const r = await fetch(baseUrl + path, opts);
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+  return d;
+}
+async function act(name) {
+  try { await api('/api/' + name, 'POST'); refresh(); } catch (e) { alert(e.message); }
+}
+async function addTarget() {
+  try {
+    await api('/api/targets/add', 'POST', {
+      platform: document.getElementById('tPlat').value,
+      name: document.getElementById('tName').value,
+      rtmp_url: document.getElementById('tUrl').value,
+      stream_key: document.getElementById('tKey').value,
+    });
+    document.getElementById('tKey').value = '';
+    refresh();
+  } catch (e) { alert(e.message); }
+}
+async function toggleT(idx) { await api('/api/targets/toggle', 'POST', { idx }); refresh(); }
+async function delT(idx) { await api('/api/targets/delete', 'POST', { idx }); refresh(); }
+async function saveSet() {
+  try {
+    await api('/api/settings', 'POST', {
+      encoding_mode: document.getElementById('qMode').value,
+      orientation: document.getElementById('qOri').value,
+      resolution: document.getElementById('qRes').value,
+      video_bitrate: document.getElementById('qBit').value,
+    });
+  } catch (e) {}
+}
+function uploadVid() {
+  const f = document.getElementById('filePick').files[0];
+  if (!f) return alert('Select a video first.');
+  if (!baseUrl) return alert('Connect to VPS first.');
+  const opt = document.getElementById('chkOpt').checked ? '1' : '0';
+  const auto = document.getElementById('chkAuto').checked ? '1' : '0';
+  document.getElementById('btnUp').disabled = true;
+  document.getElementById('prog').style.display = 'block';
+  const xhr = new XMLHttpRequest();
+  xhr.open('POST', `${baseUrl}/api/upload?filename=${encodeURIComponent(f.name)}&optimize=${opt}&autostart=${auto}`);
+  xhr.setRequestHeader('X-Cloud-Token', tok);
+  xhr.upload.onprogress = e => {
+    if (e.lengthComputable) {
+      const pct = Math.round(e.loaded / e.total * 100);
+      document.getElementById('pbar').style.width = pct + '%';
+      document.getElementById('upMsg').textContent = `Uploading to VPS: ${pct}%`;
+    }
+  };
+  xhr.onload = () => {
+    document.getElementById('btnUp').disabled = false;
+    const res = JSON.parse(xhr.responseText || '{}');
+    document.getElementById('upMsg').textContent = res.message || res.error || 'Done';
+    loadVideos(); refresh();
+  };
+  xhr.send(f);
+}
+async function pullUrl() {
+  try {
+    const r = await api('/api/pull_url', 'POST', {
+      url: document.getElementById('gcsUrl').value,
+      optimize: document.getElementById('chkOpt').checked,
+      autostart: document.getElementById('chkAuto').checked,
+    });
+    document.getElementById('upMsg').textContent = r.message;
+  } catch (e) { alert(e.message); }
+}
+async function selectV(name) {
+  try { await api('/api/select', 'POST', { name, autostart: true }); loadVideos(); refresh(); } catch (e) { alert(e.message); }
+}
+async function delV(name) {
+  if (!confirm('Delete ' + name + ' from VPS?')) return;
+  try { await api('/api/delete', 'POST', { name }); loadVideos(); } catch (e) { alert(e.message); }
+}
+async function loadVideos() {
+  if (!baseUrl) return;
+  try {
+    const d = await api('/api/videos');
+    const el = document.getElementById('vpsVideos');
+    if (!d.videos.length) { el.textContent = 'No videos on VPS yet.'; return; }
+    el.innerHTML = d.videos.map(v => {
+      const actv = d.active_path === v.path;
+      const sn = v.name.replace(/'/g, "\\'");
+      return `<div class="item ${actv ? 'active' : ''}">
+        <div class="meta"><b>${v.name}</b><div class="sub">${v.size_mb} MB</div></div>
+        <div style="display:flex;gap:5px;">
+          <button class="b-sm" style="background:#238636" onclick="selectV('${sn}')">Loop</button>
+          <button class="b-sm" style="background:#da3633" onclick="delV('${sn}')">X</button>
+        </div>
+      </div>`;
+    }).join('');
+  } catch (e) {}
+}
+async function refresh() {
+  if (!baseUrl) return;
+  try {
+    const d = await api('/api/status');
+    document.getElementById('connMsg').textContent = 'Connected to Cloud VPS';
+    const b = document.getElementById('badge');
+    b.textContent = d.status; b.className = 'badge ' + d.status;
+    document.getElementById('up').textContent = fmt(d.uptime_sec || 0);
+    document.getElementById('bit').textContent = d.stats?.bitrate || '-';
+    document.getElementById('fps').textContent = `${d.stats?.fps || '0'} / ${d.stats?.speed || '-'}`;
+    document.getElementById('disk').textContent = `${d.disk_free_gb ?? '-'} GB`;
+    document.getElementById('btnStart').disabled = d.running;
+    document.getElementById('btnStop').disabled = !d.running;
+    document.getElementById('activeVid').textContent = 'Active Cloud Video: ' + (d.config.video_name || 'None');
+    const bm = document.getElementById('busyMsg');
+    if (d.busy_task) { bm.style.display='block'; bm.textContent=d.busy_task; } else { bm.style.display='none'; }
+
+    document.getElementById('qMode').value = d.config.encoding_mode;
+    document.getElementById('qOri').value = d.config.orientation;
+    document.getElementById('qRes').value = d.config.resolution;
+    document.getElementById('qBit').value = d.config.video_bitrate;
+
+    document.getElementById('targetsList').innerHTML = (d.config.targets || []).map((t, i) => `
+      <div class="item ${t.enabled ? 'active' : ''}">
+        <div class="meta"><b>${t.name}</b> (${t.platform})<div class="sub">${t.masked || '(no key)'}</div></div>
+        <div style="display:flex;gap:5px;">
+          <button class="b-sm" style="background:${t.enabled ? '#238636':'#475569'}" onclick="toggleT(${i})">${t.enabled ? 'ON':'OFF'}</button>
+          <button class="b-sm" style="background:#da3633" onclick="delT(${i})">X</button>
+        </div>
+      </div>`).join('');
+
+    const lg = document.getElementById('logs');
+    lg.textContent = (d.logs || []).join('\n');
+    lg.scrollTop = lg.scrollHeight;
+  } catch (e) {
+    document.getElementById('connMsg').textContent = 'Connection error: ' + e.message;
+  }
+}
+if (baseUrl) { refresh(); loadVideos(); }
+setInterval(refresh, 2500);
+</script>
+</body>
+</html>
