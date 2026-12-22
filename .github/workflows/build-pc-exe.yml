@@ -1,0 +1,47 @@
+name: Build Live24Cloud Windows EXE
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'pc_app/**'
+      - '.github/workflows/build-pc-exe.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build-exe:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install PyInstaller
+        run: python -m pip install --upgrade pip pyinstaller
+
+      - name: Build Live24Cloud.exe
+        run: pyinstaller --noconfirm --onefile --windowed --name Live24Cloud pc_app/cloud_pc_controller.py
+
+      - name: Upload Live24Cloud EXE Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Live24Cloud-Windows-EXE
+          path: dist/Live24Cloud.exe
+
+      - name: Attach Live24Cloud.exe to Latest Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view latest > $null 2>&1
+          if ($LASTEXITCODE -ne 0) {
+            gh release create latest dist/Live24Cloud.exe --title "Live24 Studio Releases (APK + PC EXE)" --notes "Direct downloads for Android APK and Windows PC EXE."
+          } else {
+            gh release upload latest dist/Live24Cloud.exe --clobber
+          }
