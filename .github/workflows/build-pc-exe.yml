@@ -38,10 +38,10 @@ jobs:
       - name: Attach Live24Cloud.exe to Latest Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
         run: |
-          gh release view latest > $null 2>&1
-          if ($LASTEXITCODE -ne 0) {
-            gh release create latest dist/Live24Cloud.exe --title "Live24 Studio Releases (APK + PC EXE)" --notes "Direct downloads for Android APK and Windows PC EXE."
-          } else {
+          if gh release view latest >/dev/null 2>&1; then
             gh release upload latest dist/Live24Cloud.exe --clobber
-          }
+          else
+            gh release create latest dist/Live24Cloud.exe --title "Live24 Studio Releases (APK + PC EXE)" --notes "Direct downloads for Android APK and Windows PC EXE."
+          fi

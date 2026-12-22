@@ -4,6 +4,12 @@ on:
   workflow_dispatch:
   push:
     branches: [ main, master ]
+    paths:
+      - 'app/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
+      - '.github/workflows/build-apk.yml'
 
 permissions:
   contents: write
@@ -42,7 +48,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release delete latest --yes || true
-          git tag -f latest
-          git push -f origin latest
-          gh release create latest Live24Studio.apk --title "Live24 Studio APK (Latest)" --notes "Pre-configured with Instabox 24/7 Cloud VPS + Direct Phone Live mode."
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest Live24Studio.apk --clobber
+          else
+            gh release create latest Live24Studio.apk --title "Live24 Studio Releases (APK + PC EXE)" --notes "Direct downloads for Android APK and Windows PC EXE."
+          fi
