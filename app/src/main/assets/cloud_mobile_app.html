@@ -40,7 +40,8 @@
   .prog { height:10px; background:#0d1117; border-radius:999px; overflow:hidden; margin-top:8px; display:none; }
   .prog > div { height:100%; background:#4ade80; width:0%; }
   .logs { background:#090c10; border:1px solid #222936; border-radius:10px; padding:9px; height:180px; overflow-y:auto; font-family:monospace; font-size:0.73rem; white-space:pre-wrap; color:#cbd5e1; }
-  .safe { background:#14532d; color:#4ade80; padding:8px 10px; border-radius:10px; font-size:0.8rem; font-weight:700; margin-bottom:10px; }
+  .safe { background:#14532d; color:#4ade80; padding:8px 10px; border-radius:10px; font-size:0.8rem; font-weight:700; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; }
+  summary { cursor:pointer; font-weight:700; font-size:0.88rem; color:var(--muted); }
 </style>
 </head>
 <body>
@@ -48,19 +49,14 @@
   <div class="top">
     <div>
       <div class="title">Live24 Cloud Mobile</div>
-      <div class="sub">Oracle Free VPS 24/7 Controller</div>
+      <div id="connMsg" class="sub">Connecting to Instabox 24/7 VPS...</div>
     </div>
-    <div id="badge" class="badge">OFFLINE</div>
+    <div id="badge" class="badge">CONNECTING</div>
   </div>
 
-  <div class="safe">PC &amp; Phone Shutdown Safe: Stream runs on Oracle Cloud VPS 24/7!</div>
-
-  <div class="card">
-    <div class="ctitle">Cloud VPS Connection</div>
-    <input id="vpsUrl" placeholder="http://YOUR_VPS_IP:8900" />
-    <input id="vpsTok" type="password" placeholder="Access Token (from install_oracle_vps.sh)" />
-    <button class="b-blue" style="margin-top:8px;" onclick="saveConn()">Connect to Cloud VPS</button>
-    <div id="connMsg" class="sub" style="margin-top:5px;"></div>
+  <div class="safe">
+    <span>PC &amp; Phone Off Safe: Runs 24/7 on Cloud VPS!</span>
+    <span id="connDot" style="font-size:0.75rem;">AUTO</span>
   </div>
 
   <div class="card">
@@ -79,7 +75,7 @@
   </div>
 
   <div class="card">
-    <div class="ctitle">Upload Recorded Video to Cloud VPS</div>
+    <div class="ctitle">1. Upload Recorded Video to Cloud VPS</div>
     <input id="filePick" type="file" accept="video/*" />
     <label class="chk"><input id="chkOpt" type="checkbox" checked /> Auto-Optimize on VPS (0% CPU Loop)</label>
     <label class="chk"><input id="chkAuto" type="checkbox" checked /> Start / Restart 24/7 Live immediately</label>
@@ -92,11 +88,11 @@
     <button class="b-blue" style="margin-top:6px;background:#0ea5e9;" onclick="pullUrl()">Pull URL to Cloud VPS</button>
 
     <div class="ctitle" style="margin-top:12px;">Videos on Cloud VPS (1-Tap Loop):</div>
-    <div id="vpsVideos" class="sub">Connect to load videos.</div>
+    <div id="vpsVideos" class="sub">Loading VPS videos...</div>
   </div>
 
   <div class="card">
-    <div class="ctitle">Social Media Stream Keys (on VPS)</div>
+    <div class="ctitle">2. Social Media Stream Keys (on VPS)</div>
     <div id="targetsList"></div>
     <div style="margin-top:10px;border-top:1px solid var(--border);padding-top:10px;">
       <select id="tPlat" onchange="fillPreset()">
@@ -115,7 +111,7 @@
   </div>
 
   <div class="card">
-    <div class="ctitle">Cloud Quality Settings</div>
+    <div class="ctitle">3. Cloud Quality Settings</div>
     <div class="row">
       <select id="qMode" onchange="saveSet()">
         <option value="copy">copy (0% CPU)</option>
@@ -143,11 +139,26 @@
 
   <div class="card">
     <div class="ctitle">Cloud VPS Live Logs</div>
-    <div id="logs" class="logs">Waiting for connection...</div>
+    <div id="logs" class="logs">Connecting...</div>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary>Server Settings (Already Pre-Configured)</summary>
+      <input id="vpsUrl" placeholder="Cloud VPS URL" />
+      <input id="vpsTok" type="password" placeholder="Access Token" />
+      <div class="row">
+        <button class="b-blue" onclick="saveConn()">Save &amp; Reconnect</button>
+        <button class="b-sm" style="background:#334155;" onclick="resetDefault()">Reset Default</button>
+      </div>
+    </details>
   </div>
 </div>
 
 <script>
+const DEFAULT_URL = "https://8900-agrjnj7oo7irkeprjf2bxyklce.instabox.tech";
+const DEFAULT_TOK = "y3CbPQv-MM0V3XJFr5D5p4Js";
+
 const PRESETS = {
   "Facebook Live": "rtmps://live-api-s.facebook.com:443/rtmp/",
   "YouTube Live": "rtmp://a.rtmp.youtube.com/live2/",
@@ -156,17 +167,25 @@ const PRESETS = {
   "Kick": "rtmps://fa723fc1b171.global-contribute.live-video.net/app/",
   "Custom RTMP": ""
 };
-const defaultOrigin = location.protocol.startsWith('http') ? location.origin : '';
-let baseUrl = (localStorage.getItem('l24_cloud_url') || defaultOrigin).replace(/\/$/, '');
-let tok = localStorage.getItem('l24_cloud_tok') || '';
+const originDefault = location.protocol.startsWith('http') ? location.origin : DEFAULT_URL;
+let baseUrl = (localStorage.getItem('l24_cloud_url') || originDefault || DEFAULT_URL).replace(/\/$/, '');
+let tok = localStorage.getItem('l24_cloud_tok') || DEFAULT_TOK;
 document.getElementById('vpsUrl').value = baseUrl;
 document.getElementById('vpsTok').value = tok;
 
 function saveConn() {
-  baseUrl = document.getElementById('vpsUrl').value.trim().replace(/\/$/, '');
-  tok = document.getElementById('vpsTok').value.trim();
+  baseUrl = document.getElementById('vpsUrl').value.trim().replace(/\/$/, '') || DEFAULT_URL;
+  tok = document.getElementById('vpsTok').value.trim() || DEFAULT_TOK;
   localStorage.setItem('l24_cloud_url', baseUrl);
   localStorage.setItem('l24_cloud_tok', tok);
+  refresh(); loadVideos();
+}
+function resetDefault() {
+  localStorage.removeItem('l24_cloud_url');
+  localStorage.removeItem('l24_cloud_tok');
+  baseUrl = DEFAULT_URL; tok = DEFAULT_TOK;
+  document.getElementById('vpsUrl').value = baseUrl;
+  document.getElementById('vpsTok').value = tok;
   refresh(); loadVideos();
 }
 function fillPreset() {
@@ -178,7 +197,6 @@ function fmt(s) {
   return [Math.floor(s/3600), Math.floor((s%3600)/60), s%60].map(n => String(n).padStart(2,'0')).join(':');
 }
 async function api(path, method='GET', body=null) {
-  if (!baseUrl) throw new Error('Enter VPS URL');
   const headers = { 'X-Cloud-Token': tok };
   const opts = { method, headers };
   if (body !== null) { headers['Content-Type']='application/json'; opts.body=JSON.stringify(body); }
@@ -214,31 +232,52 @@ async function saveSet() {
     });
   } catch (e) {}
 }
-function uploadVid() {
-  const f = document.getElementById('filePick').files[0];
+async function uploadVid() {
+  const fileEl = document.getElementById('filePick');
+  const f = fileEl.files[0];
   if (!f) return alert('Select a video first.');
-  if (!baseUrl) return alert('Connect to VPS first.');
-  const opt = document.getElementById('chkOpt').checked ? '1' : '0';
-  const auto = document.getElementById('chkAuto').checked ? '1' : '0';
-  document.getElementById('btnUp').disabled = true;
+  const opt = document.getElementById('chkOpt').checked;
+  const auto = document.getElementById('chkAuto').checked;
+  const btn = document.getElementById('btnUp');
+  const msg = document.getElementById('upMsg');
+  btn.disabled = true;
   document.getElementById('prog').style.display = 'block';
-  const xhr = new XMLHttpRequest();
-  xhr.open('POST', `${baseUrl}/api/upload?filename=${encodeURIComponent(f.name)}&optimize=${opt}&autostart=${auto}`);
-  xhr.setRequestHeader('X-Cloud-Token', tok);
-  xhr.upload.onprogress = e => {
-    if (e.lengthComputable) {
-      const pct = Math.round(e.loaded / e.total * 100);
+  document.getElementById('pbar').style.width = '0%';
+
+  try {
+    const CHUNK_SIZE = 2 * 1024 * 1024; // 2 MB chunks for reliable slow/mobile uploads
+    let offset = 0;
+    while (offset < f.size) {
+      const slice = f.slice(offset, Math.min(offset + CHUNK_SIZE, f.size));
+      let ok = false;
+      let lastErr = null;
+      for (let attempt = 0; attempt < 3 && !ok; attempt++) {
+        try {
+          const r = await fetch(`${baseUrl}/api/upload_chunk?filename=${encodeURIComponent(f.name)}&offset=${offset}`, {
+            method: 'POST',
+            headers: { 'X-Cloud-Token': tok, 'Content-Type': 'application/octet-stream' },
+            body: slice
+          });
+          if (!r.ok) throw new Error('Chunk HTTP ' + r.status);
+          ok = true;
+        } catch (err) { lastErr = err; }
+      }
+      if (!ok) throw lastErr || new Error('Chunk upload failed');
+      offset += slice.size;
+      const pct = Math.round((offset / f.size) * 100);
       document.getElementById('pbar').style.width = pct + '%';
-      document.getElementById('upMsg').textContent = `Uploading to VPS: ${pct}%`;
+      msg.textContent = `Uploading to Cloud VPS: ${pct}% (${(offset/1048576).toFixed(1)} / ${(f.size/1048576).toFixed(1)} MB)`;
     }
-  };
-  xhr.onload = () => {
-    document.getElementById('btnUp').disabled = false;
-    const res = JSON.parse(xhr.responseText || '{}');
-    document.getElementById('upMsg').textContent = res.message || res.error || 'Done';
+
+    const fin = await api('/api/upload_finish', 'POST', { filename: f.name, optimize: opt, autostart: auto });
+    msg.textContent = fin.message || 'Uploaded to Cloud VPS!';
+    fileEl.value = '';
     loadVideos(); refresh();
-  };
-  xhr.send(f);
+  } catch (e) {
+    msg.textContent = 'Upload failed: ' + e.message;
+  } finally {
+    btn.disabled = false;
+  }
 }
 async function pullUrl() {
   try {
@@ -258,7 +297,6 @@ async function delV(name) {
   try { await api('/api/delete', 'POST', { name }); loadVideos(); } catch (e) { alert(e.message); }
 }
 async function loadVideos() {
-  if (!baseUrl) return;
   try {
     const d = await api('/api/videos');
     const el = document.getElementById('vpsVideos');
@@ -277,10 +315,10 @@ async function loadVideos() {
   } catch (e) {}
 }
 async function refresh() {
-  if (!baseUrl) return;
   try {
     const d = await api('/api/status');
-    document.getElementById('connMsg').textContent = 'Connected to Cloud VPS';
+    document.getElementById('connMsg').textContent = 'Connected to Instabox Cloud VPS (4 vCPU / 8 GB)';
+    document.getElementById('connDot').textContent = 'ONLINE';
     const b = document.getElementById('badge');
     b.textContent = d.status; b.className = 'badge ' + d.status;
     document.getElementById('up').textContent = fmt(d.uptime_sec || 0);
@@ -312,9 +350,10 @@ async function refresh() {
     lg.scrollTop = lg.scrollHeight;
   } catch (e) {
     document.getElementById('connMsg').textContent = 'Connection error: ' + e.message;
+    document.getElementById('connDot').textContent = 'RETRY';
   }
 }
-if (baseUrl) { refresh(); loadVideos(); }
+refresh(); loadVideos();
 setInterval(refresh, 2500);
 </script>
 </body>

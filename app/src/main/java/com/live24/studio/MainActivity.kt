@@ -324,6 +324,7 @@ class MainActivity : AppCompatActivity() {
         root.addView(cloudWebView)
 
         setContentView(root)
+        switchTab(false)
     }
 
     private fun switchTab(phoneTab: Boolean) {
