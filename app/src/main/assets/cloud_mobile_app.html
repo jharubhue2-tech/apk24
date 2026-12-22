@@ -9,14 +9,17 @@
 <style>
   :root { --bg:#0d1117; --card:#161b22; --border:#2b3340; --text:#f0f6fc; --muted:#8b949e; --green:#238636; --red:#da3633; --blue:#2f81f7; --amber:#d29922; }
   * { box-sizing:border-box; font-family:system-ui,-apple-system,sans-serif; }
-  body { margin:0; background:var(--bg); color:var(--text); padding:12px; padding-bottom:44px; }
-  .wrap { max-width:580px; margin:0 auto; }
-  .top { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+  body { margin:0; background:var(--bg); color:var(--text); padding:12px; padding-bottom:48px; }
+  .wrap { max-width:600px; margin:0 auto; }
+  .top { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
   .title { font-size:1.15rem; font-weight:800; }
-  .badge { padding:5px 12px; border-radius:999px; font-size:0.78rem; font-weight:800; background:#262e3d; }
+  .badge { padding:5px 12px; border-radius:999px; font-size:0.76rem; font-weight:800; background:#262e3d; }
   .badge.LIVE { background:#14532d; color:#4ade80; }
   .badge.STARTING, .badge.RECONNECTING { background:#451a03; color:#fbbf24; }
   .badge.ERROR { background:#450a0a; color:#f87171; }
+  .tabs { display:flex; gap:8px; margin-bottom:10px; }
+  .tab { flex:1; border:none; border-radius:10px; padding:10px; font-weight:800; font-size:0.86rem; cursor:pointer; background:#212834; color:var(--muted); }
+  .tab.active { background:var(--blue); color:#fff; }
   .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:13px; margin-bottom:11px; }
   .ctitle { font-weight:700; font-size:0.95rem; margin-bottom:8px; }
   .stats { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px; }
@@ -35,11 +38,14 @@
   label.chk input { width:auto; margin:0; }
   .item { background:#0d1117; border:1px solid #242b38; border-radius:10px; padding:9px; margin-top:7px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
   .item.active { border-color:#4ade80; }
+  .ch-card { background:#0d1117; border:1px solid #283242; border-radius:12px; padding:11px; margin-top:9px; }
+  .ch-card.LIVE { border-color:#238636; }
+  .ch-head { display:flex; justify-content:space-between; align-items:center; gap:8px; }
   .meta { font-size:0.82rem; overflow:hidden; text-overflow:ellipsis; }
   .sub { font-size:0.74rem; color:var(--muted); }
   .prog { height:10px; background:#0d1117; border-radius:999px; overflow:hidden; margin-top:8px; display:none; }
   .prog > div { height:100%; background:#4ade80; width:0%; }
-  .logs { background:#090c10; border:1px solid #222936; border-radius:10px; padding:9px; height:180px; overflow-y:auto; font-family:monospace; font-size:0.73rem; white-space:pre-wrap; color:#cbd5e1; }
+  .logs { background:#090c10; border:1px solid #222936; border-radius:10px; padding:9px; height:170px; overflow-y:auto; font-family:monospace; font-size:0.73rem; white-space:pre-wrap; color:#cbd5e1; }
   .safe { background:#14532d; color:#4ade80; padding:8px 10px; border-radius:10px; font-size:0.8rem; font-weight:700; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; }
   summary { cursor:pointer; font-weight:700; font-size:0.88rem; color:var(--muted); }
 </style>
@@ -59,43 +65,30 @@
     <span id="connDot" style="font-size:0.75rem;">AUTO</span>
   </div>
 
-  <div class="card">
-    <div class="stats">
-      <div class="st"><div class="l">Cloud Uptime</div><div id="up" class="v">00:00:00</div></div>
-      <div class="st"><div class="l">Bitrate</div><div id="bit" class="v">-</div></div>
-      <div class="st"><div class="l">FPS / Speed</div><div id="fps" class="v">-</div></div>
-      <div class="st"><div class="l">VPS Free Disk</div><div id="disk" class="v">-</div></div>
-    </div>
-    <div id="activeVid" class="sub" style="margin-bottom:6px;">Active Cloud Video: -</div>
-    <div id="busyMsg" class="sub" style="color:#fbbf24;display:none;margin-bottom:6px;"></div>
-    <div class="row">
-      <button id="btnStart" class="b-green" onclick="act('start')">▶ Start 24/7</button>
-      <button id="btnStop" class="b-red" onclick="act('stop')">■ Stop</button>
-    </div>
+  <div class="tabs">
+    <button id="tabMulti" class="tab active" onclick="showTab('multi')">Multi-Channel (10+ Videos)</button>
+    <button id="tabSingle" class="tab" onclick="showTab('single')">Single Video Mode</button>
   </div>
 
-  <div class="card">
-    <div class="ctitle">1. Upload Recorded Video to Cloud VPS</div>
-    <input id="filePick" type="file" accept="video/*" />
-    <label class="chk"><input id="chkOpt" type="checkbox" checked /> Auto-Optimize on VPS (0% CPU Loop)</label>
-    <label class="chk"><input id="chkAuto" type="checkbox" checked /> Start / Restart 24/7 Live immediately</label>
-    <button id="btnUp" class="b-blue" style="margin-top:8px;" onclick="uploadVid()">Upload Video to Cloud VPS</button>
-    <div id="prog" class="prog"><div id="pbar"></div></div>
-    <div id="upMsg" class="sub" style="margin-top:5px;"></div>
+  <!-- TAB 1: MULTI-CHANNEL (10+ INDEPENDENT VIDEO -> STREAM KEY SLOTS) -->
+  <div id="viewMulti">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div>
+          <div class="ctitle" style="margin:0;">Multi-Channel 24/7 Live</div>
+          <div id="mcSummary" class="sub">Active Channels: 0 / 0 • Free Disk: -</div>
+        </div>
+      </div>
+      <div class="row">
+        <button class="b-green" onclick="mcActAll('start_all')">▶ Start All Channels</button>
+        <button class="b-red" onclick="mcActAll('stop_all')">■ Stop All</button>
+      </div>
+    </div>
 
-    <div class="ctitle" style="margin-top:12px;">Or Pull GCS / Direct Video URL to VPS:</div>
-    <input id="gcsUrl" placeholder="https://storage.googleapis.com/bucket/video.mp4" />
-    <button class="b-blue" style="margin-top:6px;background:#0ea5e9;" onclick="pullUrl()">Pull URL to Cloud VPS</button>
-
-    <div class="ctitle" style="margin-top:12px;">Videos on Cloud VPS (1-Tap Loop):</div>
-    <div id="vpsVideos" class="sub">Loading VPS videos...</div>
-  </div>
-
-  <div class="card">
-    <div class="ctitle">2. Social Media Stream Keys (on VPS)</div>
-    <div id="targetsList"></div>
-    <div style="margin-top:10px;border-top:1px solid var(--border);padding-top:10px;">
-      <select id="tPlat" onchange="fillPreset()">
+    <div class="card">
+      <div class="ctitle">+ Add / Assign Channel (Alag Video -> Alag Stream Key)</div>
+      <input id="mcName" placeholder="Channel Name (e.g. Channel 1 - FB Page)" />
+      <select id="mcPlat" onchange="mcFillPreset()">
         <option>Facebook Live</option>
         <option>YouTube Live</option>
         <option>Instagram Live</option>
@@ -103,43 +96,125 @@
         <option>Kick</option>
         <option>Custom RTMP</option>
       </select>
-      <input id="tName" value="Facebook Live" placeholder="Label" />
-      <input id="tUrl" value="rtmps://live-api-s.facebook.com:443/rtmp/" placeholder="RTMP URL" />
-      <input id="tKey" type="password" placeholder="Paste Stream Key" />
-      <button class="b-blue" style="margin-top:8px;" onclick="addTarget()">+ Add Platform to VPS</button>
+      <input id="mcUrl" value="rtmps://live-api-s.facebook.com:443/rtmp/" placeholder="RTMP URL" />
+      <input id="mcKey" type="password" placeholder="Paste Stream Key for this channel" />
+      <div class="sub" style="margin-top:8px;">Select Video Already on VPS:</div>
+      <select id="mcVidSelect"><option value="">-- Upload new or select VPS video --</option></select>
+      <div class="row">
+        <select id="mcMode">
+          <option value="copy">copy (0% CPU - Best for 10+ streams)</option>
+          <option value="encode">encode (Resize/Re-encode)</option>
+        </select>
+        <select id="mcOrient">
+          <option value="16:9">16:9 Landscape</option>
+          <option value="9:16">9:16 Portrait</option>
+        </select>
+      </div>
+      <div class="row">
+        <button class="b-blue" onclick="addChannel()">+ Save Channel</button>
+      </div>
+      <div class="sub" style="margin-top:10px;">Or Upload New Video Directly for Channel / Library:</div>
+      <input id="mcFilePick" type="file" accept="video/*" />
+      <button id="btnMcUp" class="b-blue" style="margin-top:6px;background:#0ea5e9;" onclick="uploadForMulti()">Upload Video to VPS Library</button>
+      <div id="mcProg" class="prog"><div id="mcPbar"></div></div>
+      <div id="mcUpMsg" class="sub" style="margin-top:5px;"></div>
+    </div>
+
+    <div class="card">
+      <div class="ctitle">Your Channels (Run 10+ Simultaneously)</div>
+      <div id="channelsList" class="sub">No channels added yet. Add your first channel above!</div>
+    </div>
+
+    <div id="mcLogCard" class="card" style="display:none;">
+      <div class="ctitle" id="mcLogTitle">Channel Logs</div>
+      <div id="mcLogs" class="logs"></div>
     </div>
   </div>
 
-  <div class="card">
-    <div class="ctitle">3. Cloud Quality Settings</div>
-    <div class="row">
-      <select id="qMode" onchange="saveSet()">
-        <option value="copy">copy (0% CPU)</option>
-        <option value="encode">encode (Re-encode)</option>
-      </select>
-      <select id="qOri" onchange="saveSet()">
-        <option value="16:9">16:9 Landscape</option>
-        <option value="9:16">9:16 Portrait</option>
-      </select>
+  <!-- TAB 2: SINGLE VIDEO MODE -->
+  <div id="viewSingle" style="display:none;">
+    <div class="card">
+      <div class="stats">
+        <div class="st"><div class="l">Cloud Uptime</div><div id="up" class="v">00:00:00</div></div>
+        <div class="st"><div class="l">Bitrate</div><div id="bit" class="v">-</div></div>
+        <div class="st"><div class="l">FPS / Speed</div><div id="fps" class="v">-</div></div>
+        <div class="st"><div class="l">VPS Free Disk</div><div id="disk" class="v">-</div></div>
+      </div>
+      <div id="activeVid" class="sub" style="margin-bottom:6px;">Active Cloud Video: -</div>
+      <div id="busyMsg" class="sub" style="color:#fbbf24;display:none;margin-bottom:6px;"></div>
+      <div class="row">
+        <button id="btnStart" class="b-green" onclick="act('start')">▶ Start 24/7</button>
+        <button id="btnStop" class="b-red" onclick="act('stop')">■ Stop</button>
+      </div>
     </div>
-    <div class="row">
-      <select id="qRes" onchange="saveSet()">
-        <option value="480p">480p</option>
-        <option value="720p">720p</option>
-        <option value="1080p">1080p</option>
-      </select>
-      <select id="qBit" onchange="saveSet()">
-        <option value="1500k">1500k</option>
-        <option value="2500k">2500k</option>
-        <option value="3500k">3500k</option>
-        <option value="4500k">4500k</option>
-      </select>
-    </div>
-  </div>
 
-  <div class="card">
-    <div class="ctitle">Cloud VPS Live Logs</div>
-    <div id="logs" class="logs">Connecting...</div>
+    <div class="card">
+      <div class="ctitle">1. Upload Recorded Video to Cloud VPS</div>
+      <input id="filePick" type="file" accept="video/*" />
+      <label class="chk"><input id="chkOpt" type="checkbox" checked /> Auto-Optimize on VPS (0% CPU Loop)</label>
+      <label class="chk"><input id="chkAuto" type="checkbox" checked /> Start / Restart 24/7 Live immediately</label>
+      <button id="btnUp" class="b-blue" style="margin-top:8px;" onclick="uploadVid()">Upload Video to Cloud VPS</button>
+      <div id="prog" class="prog"><div id="pbar"></div></div>
+      <div id="upMsg" class="sub" style="margin-top:5px;"></div>
+
+      <div class="ctitle" style="margin-top:12px;">Or Pull GCS / Direct Video URL to VPS:</div>
+      <input id="gcsUrl" placeholder="https://storage.googleapis.com/bucket/video.mp4" />
+      <button class="b-blue" style="margin-top:6px;background:#0ea5e9;" onclick="pullUrl()">Pull URL to Cloud VPS</button>
+
+      <div class="ctitle" style="margin-top:12px;">Videos on Cloud VPS (1-Tap Loop):</div>
+      <div id="vpsVideos" class="sub">Loading VPS videos...</div>
+    </div>
+
+    <div class="card">
+      <div class="ctitle">2. Social Media Stream Keys (Single Video Restream)</div>
+      <div id="targetsList"></div>
+      <div style="margin-top:10px;border-top:1px solid var(--border);padding-top:10px;">
+        <select id="tPlat" onchange="fillPreset()">
+          <option>Facebook Live</option>
+          <option>YouTube Live</option>
+          <option>Instagram Live</option>
+          <option>Twitch</option>
+          <option>Kick</option>
+          <option>Custom RTMP</option>
+        </select>
+        <input id="tName" value="Facebook Live" placeholder="Label" />
+        <input id="tUrl" value="rtmps://live-api-s.facebook.com:443/rtmp/" placeholder="RTMP URL" />
+        <input id="tKey" type="password" placeholder="Paste Stream Key" />
+        <button class="b-blue" style="margin-top:8px;" onclick="addTarget()">+ Add Platform to VPS</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="ctitle">3. Cloud Quality Settings</div>
+      <div class="row">
+        <select id="qMode" onchange="saveSet()">
+          <option value="copy">copy (0% CPU)</option>
+          <option value="encode">encode (Re-encode)</option>
+        </select>
+        <select id="qOri" onchange="saveSet()">
+          <option value="16:9">16:9 Landscape</option>
+          <option value="9:16">9:16 Portrait</option>
+        </select>
+      </div>
+      <div class="row">
+        <select id="qRes" onchange="saveSet()">
+          <option value="480p">480p</option>
+          <option value="720p">720p</option>
+          <option value="1080p">1080p</option>
+        </select>
+        <select id="qBit" onchange="saveSet()">
+          <option value="1500k">1500k</option>
+          <option value="2500k">2500k</option>
+          <option value="3500k">3500k</option>
+          <option value="4500k">4500k</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="ctitle">Cloud VPS Live Logs</div>
+      <div id="logs" class="logs">Connecting...</div>
+    </div>
   </div>
 
   <div class="card">
@@ -158,7 +233,6 @@
 <script>
 const DEFAULT_URL = "https://8900-agrjnj7oo7irkeprjf2bxyklce.instabox.tech";
 const DEFAULT_TOK = "y3CbPQv-MM0V3XJFr5D5p4Js";
-
 const PRESETS = {
   "Facebook Live": "rtmps://live-api-s.facebook.com:443/rtmp/",
   "YouTube Live": "rtmp://a.rtmp.youtube.com/live2/",
@@ -172,13 +246,21 @@ let baseUrl = (localStorage.getItem('l24_cloud_url') || originDefault || DEFAULT
 let tok = localStorage.getItem('l24_cloud_tok') || DEFAULT_TOK;
 document.getElementById('vpsUrl').value = baseUrl;
 document.getElementById('vpsTok').value = tok;
+let activeLogChId = '';
+let lastDiskGb = '-';
 
+function showTab(t) {
+  document.getElementById('viewMulti').style.display = t === 'multi' ? 'block' : 'none';
+  document.getElementById('viewSingle').style.display = t === 'single' ? 'block' : 'none';
+  document.getElementById('tabMulti').className = 'tab' + (t === 'multi' ? ' active' : '');
+  document.getElementById('tabSingle').className = 'tab' + (t === 'single' ? ' active' : '');
+}
 function saveConn() {
   baseUrl = document.getElementById('vpsUrl').value.trim().replace(/\/$/, '') || DEFAULT_URL;
   tok = document.getElementById('vpsTok').value.trim() || DEFAULT_TOK;
   localStorage.setItem('l24_cloud_url', baseUrl);
   localStorage.setItem('l24_cloud_tok', tok);
-  refresh(); loadVideos();
+  refresh(); loadVideos(); refreshChannels();
 }
 function resetDefault() {
   localStorage.removeItem('l24_cloud_url');
@@ -186,12 +268,16 @@ function resetDefault() {
   baseUrl = DEFAULT_URL; tok = DEFAULT_TOK;
   document.getElementById('vpsUrl').value = baseUrl;
   document.getElementById('vpsTok').value = tok;
-  refresh(); loadVideos();
+  refresh(); loadVideos(); refreshChannels();
 }
 function fillPreset() {
   const p = document.getElementById('tPlat').value;
   document.getElementById('tName').value = p;
   if (PRESETS[p]) document.getElementById('tUrl').value = PRESETS[p];
+}
+function mcFillPreset() {
+  const p = document.getElementById('mcPlat').value;
+  if (PRESETS[p]) document.getElementById('mcUrl').value = PRESETS[p];
 }
 function fmt(s) {
   return [Math.floor(s/3600), Math.floor((s%3600)/60), s%60].map(n => String(n).padStart(2,'0')).join(':');
@@ -205,6 +291,153 @@ async function api(path, method='GET', body=null) {
   if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
   return d;
 }
+async function chunkedUpload(file, opt, autostart, channelId, progEl, barEl, msgEl, btnEl) {
+  btnEl.disabled = true;
+  progEl.style.display = 'block';
+  barEl.style.width = '0%';
+  try {
+    const CHUNK_SIZE = 2 * 1024 * 1024;
+    let offset = 0;
+    while (offset < file.size) {
+      const slice = file.slice(offset, Math.min(offset + CHUNK_SIZE, file.size));
+      let ok = false, lastErr = null;
+      for (let attempt = 0; attempt < 3 && !ok; attempt++) {
+        try {
+          const r = await fetch(`${baseUrl}/api/upload_chunk?filename=${encodeURIComponent(file.name)}&offset=${offset}`, {
+            method: 'POST',
+            headers: { 'X-Cloud-Token': tok, 'Content-Type': 'application/octet-stream' },
+            body: slice
+          });
+          if (!r.ok) throw new Error('Chunk HTTP ' + r.status);
+          ok = true;
+        } catch (err) { lastErr = err; }
+      }
+      if (!ok) throw lastErr || new Error('Chunk upload failed');
+      offset += slice.size;
+      const pct = Math.round((offset / file.size) * 100);
+      barEl.style.width = pct + '%';
+      msgEl.textContent = `Uploading: ${pct}% (${(offset/1048576).toFixed(1)} / ${(file.size/1048576).toFixed(1)} MB)`;
+    }
+    const fin = await api('/api/upload_finish', 'POST', { filename: file.name, optimize: opt, autostart, channel_id: channelId });
+    msgEl.textContent = fin.message || 'Uploaded!';
+    return fin;
+  } finally {
+    btnEl.disabled = false;
+  }
+}
+
+// --- Multi-Channel Actions ---
+async function addChannel() {
+  try {
+    const r = await api('/api/channels/add', 'POST', {
+      name: document.getElementById('mcName').value.trim() || undefined,
+      platform: document.getElementById('mcPlat').value,
+      rtmp_url: document.getElementById('mcUrl').value.trim(),
+      stream_key: document.getElementById('mcKey').value.trim(),
+      video_name: document.getElementById('mcVidSelect').value,
+      encoding_mode: document.getElementById('mcMode').value,
+      orientation: document.getElementById('mcOrient').value,
+    });
+    if (r.ok) {
+      document.getElementById('mcName').value = '';
+      document.getElementById('mcKey').value = '';
+      refreshChannels();
+    }
+  } catch (e) { alert(e.message); }
+}
+async function uploadForMulti() {
+  const fEl = document.getElementById('mcFilePick');
+  const f = fEl.files[0];
+  if (!f) return alert('Select a video file first.');
+  try {
+    await chunkedUpload(
+      f, true, false, '',
+      document.getElementById('mcProg'), document.getElementById('mcPbar'),
+      document.getElementById('mcUpMsg'), document.getElementById('btnMcUp')
+    );
+    fEl.value = '';
+    setTimeout(() => { loadVideos(); refreshChannels(); }, 1500);
+  } catch (e) {
+    document.getElementById('mcUpMsg').textContent = 'Upload failed: ' + e.message;
+  }
+}
+async function mcAct(id, action) {
+  try { await api('/api/channels/' + action, 'POST', { id }); refreshChannels(); } catch (e) { alert(e.message); }
+}
+async function mcActAll(action) {
+  try {
+    const r = await api('/api/channels/' + action, 'POST');
+    if (r.errors && r.errors.length) alert('Note:\n' + r.errors.join('\n'));
+    refreshChannels();
+  } catch (e) { alert(e.message); }
+}
+async function mcAssignVideo(id) {
+  const sel = document.getElementById('vsel_' + id);
+  if (!sel || !sel.value) return;
+  try {
+    await api('/api/channels/update', 'POST', { id, video_name: sel.value });
+    refreshChannels();
+  } catch (e) { alert(e.message); }
+}
+async function mcShowLogs(id, name) {
+  activeLogChId = id;
+  document.getElementById('mcLogCard').style.display = 'block';
+  document.getElementById('mcLogTitle').textContent = 'Logs: ' + name;
+  try {
+    const d = await api('/api/channels/logs?id=' + encodeURIComponent(id));
+    const el = document.getElementById('mcLogs');
+    el.textContent = (d.logs || []).join('\n') || 'No logs yet.';
+    el.scrollTop = el.scrollHeight;
+  } catch (e) {}
+}
+async function refreshChannels() {
+  try {
+    const d = await api('/api/channels');
+    const vids = d.videos || [];
+    const sel = document.getElementById('mcVidSelect');
+    const prev = sel.value;
+    sel.innerHTML = '<option value="">-- Select video from VPS --</option>' +
+      vids.map(v => `<option value="${v.name}">${v.name} (${v.size_mb} MB)</option>`).join('');
+    if (prev) sel.value = prev;
+
+    const chs = d.channels || [];
+    document.getElementById('mcSummary').textContent =
+      `Active Channels: ${d.live_count || 0} / ${chs.length}  •  VPS Free Disk: ${lastDiskGb} GB`;
+    const listEl = document.getElementById('channelsList');
+    if (!chs.length) {
+      listEl.textContent = 'No channels added yet. Add your 1..10 channels above!';
+      return;
+    }
+    listEl.innerHTML = chs.map(c => {
+      const vidOpts = vids.map(v => `<option value="${v.name}" ${c.video_name === v.name ? 'selected' : ''}>${v.name}</option>`).join('');
+      const stCls = c.status || 'IDLE';
+      const safeName = (c.name || '').replace(/'/g, "\\'");
+      return `<div class="ch-card ${stCls}">
+        <div class="ch-head">
+          <div class="meta"><b>${c.name}</b> <span class="sub">(${c.platform})</span></div>
+          <span class="badge ${stCls}">${stCls}</span>
+        </div>
+        <div class="sub" style="margin-top:4px;">Video: <b>${c.video_name || '(none)'}</b> • ${c.encoding_mode} • ${c.orientation}</div>
+        <div class="sub">Key: ${c.masked_url || '(empty)'}</div>
+        <div class="sub">Up: ${fmt(c.uptime_sec || 0)} • FPS: ${c.stats?.fps || '-'} • ${c.stats?.bitrate || '-'} • Reconn: ${c.reconnects || 0}</div>
+        <div class="row" style="margin-top:6px;">
+          <select id="vsel_${c.id}" style="margin:0;padding:6px;font-size:0.78rem;" onchange="mcAssignVideo('${c.id}')">
+            <option value="">-- Change Video --</option>${vidOpts}
+          </select>
+        </div>
+        <div class="row" style="margin-top:6px;">
+          <button class="b-sm" style="background:#238636;flex:1;" ${c.running ? 'disabled' : ''} onclick="mcAct('${c.id}','start')">▶ Start</button>
+          <button class="b-sm" style="background:#da3633;flex:1;" ${!c.running ? 'disabled' : ''} onclick="mcAct('${c.id}','stop')">■ Stop</button>
+          <button class="b-sm" style="background:#334155;" onclick="mcShowLogs('${c.id}','${safeName}')">Logs</button>
+          <button class="b-sm" style="background:#7f1d1d;" onclick="if(confirm('Delete channel?')) mcAct('${c.id}','delete')">X</button>
+        </div>
+      </div>`;
+    }).join('');
+    if (activeLogChId) mcShowLogs(activeLogChId, document.getElementById('mcLogTitle').textContent.replace('Logs: ', ''));
+  } catch (e) {}
+}
+
+// --- Single Video Actions ---
 async function act(name) {
   try { await api('/api/' + name, 'POST'); refresh(); } catch (e) { alert(e.message); }
 }
@@ -236,47 +469,16 @@ async function uploadVid() {
   const fileEl = document.getElementById('filePick');
   const f = fileEl.files[0];
   if (!f) return alert('Select a video first.');
-  const opt = document.getElementById('chkOpt').checked;
-  const auto = document.getElementById('chkAuto').checked;
-  const btn = document.getElementById('btnUp');
-  const msg = document.getElementById('upMsg');
-  btn.disabled = true;
-  document.getElementById('prog').style.display = 'block';
-  document.getElementById('pbar').style.width = '0%';
-
   try {
-    const CHUNK_SIZE = 2 * 1024 * 1024; // 2 MB chunks for reliable slow/mobile uploads
-    let offset = 0;
-    while (offset < f.size) {
-      const slice = f.slice(offset, Math.min(offset + CHUNK_SIZE, f.size));
-      let ok = false;
-      let lastErr = null;
-      for (let attempt = 0; attempt < 3 && !ok; attempt++) {
-        try {
-          const r = await fetch(`${baseUrl}/api/upload_chunk?filename=${encodeURIComponent(f.name)}&offset=${offset}`, {
-            method: 'POST',
-            headers: { 'X-Cloud-Token': tok, 'Content-Type': 'application/octet-stream' },
-            body: slice
-          });
-          if (!r.ok) throw new Error('Chunk HTTP ' + r.status);
-          ok = true;
-        } catch (err) { lastErr = err; }
-      }
-      if (!ok) throw lastErr || new Error('Chunk upload failed');
-      offset += slice.size;
-      const pct = Math.round((offset / f.size) * 100);
-      document.getElementById('pbar').style.width = pct + '%';
-      msg.textContent = `Uploading to Cloud VPS: ${pct}% (${(offset/1048576).toFixed(1)} / ${(f.size/1048576).toFixed(1)} MB)`;
-    }
-
-    const fin = await api('/api/upload_finish', 'POST', { filename: f.name, optimize: opt, autostart: auto });
-    msg.textContent = fin.message || 'Uploaded to Cloud VPS!';
+    await chunkedUpload(
+      f, document.getElementById('chkOpt').checked, document.getElementById('chkAuto').checked, '',
+      document.getElementById('prog'), document.getElementById('pbar'),
+      document.getElementById('upMsg'), document.getElementById('btnUp')
+    );
     fileEl.value = '';
     loadVideos(); refresh();
   } catch (e) {
-    msg.textContent = 'Upload failed: ' + e.message;
-  } finally {
-    btn.disabled = false;
+    document.getElementById('upMsg').textContent = 'Upload failed: ' + e.message;
   }
 }
 async function pullUrl() {
@@ -294,7 +496,7 @@ async function selectV(name) {
 }
 async function delV(name) {
   if (!confirm('Delete ' + name + ' from VPS?')) return;
-  try { await api('/api/delete', 'POST', { name }); loadVideos(); } catch (e) { alert(e.message); }
+  try { await api('/api/delete', 'POST', { name }); loadVideos(); refreshChannels(); } catch (e) { alert(e.message); }
 }
 async function loadVideos() {
   try {
@@ -317,14 +519,18 @@ async function loadVideos() {
 async function refresh() {
   try {
     const d = await api('/api/status');
+    lastDiskGb = d.disk_free_gb ?? '-';
     document.getElementById('connMsg').textContent = 'Connected to Instabox Cloud VPS (4 vCPU / 8 GB)';
     document.getElementById('connDot').textContent = 'ONLINE';
     const b = document.getElementById('badge');
-    b.textContent = d.status; b.className = 'badge ' + d.status;
+    const anyLive = (d.channels_live > 0) || d.running;
+    b.textContent = d.channels_live > 0 ? `${d.channels_live} CH LIVE` : d.status;
+    b.className = 'badge ' + (anyLive ? 'LIVE' : d.status);
+
     document.getElementById('up').textContent = fmt(d.uptime_sec || 0);
     document.getElementById('bit').textContent = d.stats?.bitrate || '-';
     document.getElementById('fps').textContent = `${d.stats?.fps || '0'} / ${d.stats?.speed || '-'}`;
-    document.getElementById('disk').textContent = `${d.disk_free_gb ?? '-'} GB`;
+    document.getElementById('disk').textContent = `${lastDiskGb} GB`;
     document.getElementById('btnStart').disabled = d.running;
     document.getElementById('btnStop').disabled = !d.running;
     document.getElementById('activeVid').textContent = 'Active Cloud Video: ' + (d.config.video_name || 'None');
@@ -353,8 +559,8 @@ async function refresh() {
     document.getElementById('connDot').textContent = 'RETRY';
   }
 }
-refresh(); loadVideos();
-setInterval(refresh, 2500);
+refresh(); loadVideos(); refreshChannels();
+setInterval(() => { refresh(); refreshChannels(); }, 2500);
 </script>
 </body>
 </html>

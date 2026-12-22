@@ -95,6 +95,7 @@ class CloudClient:
         optimize: bool,
         autostart: bool,
         on_progress,
+        channel_id: str = "",
     ) -> dict:
         size = os.path.getsize(file_path)
         raw_name = Path(file_path).name
@@ -137,7 +138,7 @@ class CloudClient:
         return self.request(
             "/api/upload_finish",
             method="POST",
-            body={"filename": raw_name, "optimize": optimize, "autostart": autostart},
+            body={"filename": raw_name, "optimize": optimize, "autostart": autostart, "channel_id": channel_id},
             timeout=30.0,
         )
 
@@ -157,7 +158,7 @@ class CloudPCApp:
         self._apply_styles()
         self._build_ui()
         self._fill_client_fields()
-        self.nb.select(self.t_vid)
+        self.nb.select(self.t_multi)
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
         self.root.after(200, self._connect_vps_silent)
         self._poll_loop()
@@ -231,15 +232,18 @@ class CloudPCApp:
 
         self.nb = ttk.Notebook(self.root)
         self.nb.pack(fill="both", expand=True, padx=12, pady=(0, 8))
+        self.t_multi = ttk.Frame(self.nb)
         self.t_conn = ttk.Frame(self.nb)
         self.t_vid = ttk.Frame(self.nb)
         self.t_plat = ttk.Frame(self.nb)
         self.t_logs = ttk.Frame(self.nb)
-        self.nb.add(self.t_conn, text="1. Connect & Deploy Oracle VPS")
-        self.nb.add(self.t_vid, text="2. Upload Video / GCS URL")
-        self.nb.add(self.t_plat, text="3. Platforms & Quality")
-        self.nb.add(self.t_logs, text="4. Cloud Status & Logs")
+        self.nb.add(self.t_multi, text="0. Multi-Channel (10+ Videos)")
+        self.nb.add(self.t_vid, text="1. Upload Video / Library")
+        self.nb.add(self.t_plat, text="2. Single Stream Keys")
+        self.nb.add(self.t_logs, text="3. Cloud Status & Logs")
+        self.nb.add(self.t_conn, text="4. VPS Connection / SSH")
 
+        self._build_multi_tab()
         self._build_conn_tab()
         self._build_vid_tab()
         self._build_plat_tab()
@@ -249,6 +253,60 @@ class CloudPCApp:
         bot.pack(fill="x", padx=12, pady=(0, 10))
         self.lbl_stats = tk.Label(bot, text="Uptime: 00:00:00  |  Bitrate: -  |  FPS: -  |  Reconnects: 0  |  VPS Free Disk: -", bg=CARD, fg=FG, font=("Consolas", 10))
         self.lbl_stats.pack(anchor="w")
+
+    def _build_multi_tab(self):
+        c = tk.Frame(self.t_multi, bg=CARD, padx=14, pady=12)
+        c.pack(fill="both", expand=True, padx=4, pady=6)
+
+        hdr = tk.Frame(c, bg=CARD)
+        hdr.pack(fill="x", pady=(0, 8))
+        tk.Label(
+            hdr,
+            text="Multi-Channel 24/7 Streams (Har Video Ko Alag Channel / Stream Key Par Chalayein)",
+            bg=CARD, fg=FG, font=("Segoe UI", 10, "bold"),
+        ).pack(side="left")
+        self.lbl_mc_count = tk.Label(hdr, text="Active: 0 / 0", bg="#1e293b", fg="#4ade80", font=("Segoe UI", 9, "bold"), padx=10, pady=3)
+        self.lbl_mc_count.pack(side="right")
+
+        cols = ("name", "platform", "video", "key", "mode", "status", "uptime", "bitrate", "fps")
+        self.tree_ch = ttk.Treeview(c, columns=cols, show="headings", height=10)
+        for col, w, t in [
+            ("name", 130, "Channel"),
+            ("platform", 105, "Platform"),
+            ("video", 180, "Assigned Video"),
+            ("key", 160, "Stream Key (Masked)"),
+            ("mode", 75, "Mode"),
+            ("status", 85, "Status"),
+            ("uptime", 75, "Uptime"),
+            ("bitrate", 80, "Bitrate"),
+            ("fps", 50, "FPS"),
+        ]:
+            self.tree_ch.heading(col, text=t)
+            self.tree_ch.column(col, width=w, anchor="w")
+        self.tree_ch.pack(fill="both", expand=True, pady=(0, 8))
+
+        r1 = tk.Frame(c, bg=CARD)
+        r1.pack(fill="x", pady=(0, 6))
+        tk.Button(r1, text="+ Add Channel", bg=GREEN, fg="#fff", font=("Segoe UI", 9, "bold"), relief="flat", padx=12, pady=6, command=lambda: self._channel_dialog(None)).pack(side="left", padx=(0, 5))
+        tk.Button(r1, text="Edit / Assign Video", bg=BLUE, fg="#fff", font=("Segoe UI", 9, "bold"), relief="flat", padx=10, pady=6, command=self._edit_selected_channel).pack(side="left", padx=5)
+        tk.Button(r1, text="Upload Video -> Channel", bg="#0ea5e9", fg="#fff", font=("Segoe UI", 9, "bold"), relief="flat", padx=10, pady=6, command=self._upload_to_selected_channel).pack(side="left", padx=5)
+        tk.Button(r1, text="▶ Start Selected", bg="#16a34a", fg="#fff", font=("Segoe UI", 9, "bold"), relief="flat", padx=10, pady=6, command=lambda: self._mc_selected("start")).pack(side="left", padx=5)
+        tk.Button(r1, text="■ Stop Selected", bg=RED, fg="#fff", font=("Segoe UI", 9, "bold"), relief="flat", padx=10, pady=6, command=lambda: self._mc_selected("stop")).pack(side="left", padx=5)
+
+        r2 = tk.Frame(c, bg=CARD)
+        r2.pack(fill="x")
+        tk.Button(r2, text="▶ Start ALL Channels", bg="#15803d", fg="#fff", font=("Segoe UI", 9, "bold"), relief="flat", padx=12, pady=6, command=lambda: self._mc_all("start_all")).pack(side="left", padx=(0, 6))
+        tk.Button(r2, text="■ Stop ALL", bg="#b91c1c", fg="#fff", font=("Segoe UI", 9, "bold"), relief="flat", padx=12, pady=6, command=lambda: self._mc_all("stop_all")).pack(side="left", padx=6)
+        tk.Button(r2, text="View Channel Logs", bg="#334155", fg="#fff", relief="flat", padx=10, pady=6, command=self._view_channel_logs).pack(side="left", padx=6)
+        tk.Button(r2, text="Delete Channel", bg="#7f1d1d", fg="#fff", relief="flat", padx=10, pady=6, command=self._delete_selected_channel).pack(side="right")
+
+        self.mc_prog = ttk.Progressbar(c, mode="determinate")
+        self.mc_prog.pack(fill="x", pady=(8, 2))
+        self.lbl_mc_up = tk.Label(c, text="Tip: Use 'copy' mode so 10+ simultaneous channels run smoothly on 4 vCPU!", bg=CARD, fg=MUTED, font=("Segoe UI", 8))
+        self.lbl_mc_up.pack(anchor="w")
+
+        self._mc_cache = []
+        self._vps_videos_cache = []
 
     def _build_conn_tab(self):
         c = tk.Frame(self.t_conn, bg=CARD, padx=14, pady=12)
@@ -471,8 +529,9 @@ class CloudPCApp:
         def w():
             try:
                 snap = self.client.request("/api/status", timeout=4.0)
+                ch_data = self.client.request("/api/channels", timeout=4.0)
                 if not self._closing:
-                    self.root.after(0, lambda: (self._apply_snap(snap), self._refresh_videos()))
+                    self.root.after(0, lambda: (self._apply_snap(snap), self._apply_channels_data(ch_data), self._refresh_videos()))
             except Exception:
                 pass
         threading.Thread(target=w, daemon=True).start()
@@ -481,8 +540,10 @@ class CloudPCApp:
         self._save_client_cfg()
         try:
             snap = self.client.request("/api/status")
+            ch_data = self.client.request("/api/channels")
             self.connected = True
             self._apply_snap(snap)
+            self._apply_channels_data(ch_data)
             self._refresh_videos()
         except Exception as exc:
             self.connected = False
@@ -613,18 +674,221 @@ class CloudPCApp:
         except Exception as exc:
             messagebox.showerror("Error", str(exc))
 
+    def _refresh_channels(self):
+        if not self.client.configured():
+            return
+        d = self.client.request("/api/channels", timeout=3.0)
+        self._apply_channels_data(d)
+
+    def _apply_channels_data(self, d: dict):
+        chs = d.get("channels") or []
+        vids = d.get("videos") or []
+        self._mc_cache = chs
+        self._vps_videos_cache = vids
+        self.lbl_mc_count.config(text=f"Active: {d.get('live_count', 0)} / {len(chs)}")
+        prev_sel = self.tree_ch.selection()
+        for item in self.tree_ch.get_children():
+            self.tree_ch.delete(item)
+        for ch in chs:
+            st = ch.get("stats") or {}
+            self.tree_ch.insert(
+                "", "end", iid=ch["id"],
+                values=(
+                    ch.get("name", ""),
+                    ch.get("platform", ""),
+                    ch.get("video_name") or "(none)",
+                    ch.get("masked_url") or "(no key)",
+                    f"{ch.get('encoding_mode','copy')} {ch.get('orientation','16:9')}",
+                    ch.get("status", "IDLE"),
+                    fmt_uptime(int(ch.get("uptime_sec") or 0)),
+                    st.get("bitrate", "-"),
+                    st.get("fps", "-"),
+                ),
+            )
+        if prev_sel and prev_sel[0] in self.tree_ch.get_children():
+            self.tree_ch.selection_set(prev_sel[0])
+
+    def _channel_dialog(self, existing: Optional[dict]):
+        try:
+            vdata = self.client.request("/api/videos", timeout=3.0)
+            self._vps_videos_cache = vdata.get("videos") or []
+        except Exception:
+            pass
+
+        dlg = tk.Toplevel(self.root)
+        dlg.title("Edit Channel" if existing else "Add Multi-Stream Channel")
+        dlg.geometry("520x390")
+        dlg.configure(bg=CARD)
+        dlg.transient(self.root)
+        dlg.grab_set()
+
+        v_name = tk.StringVar(value=existing["name"] if existing else f"Channel {len(self._mc_cache) + 1}")
+        v_plat = tk.StringVar(value=existing["platform"] if existing else "Facebook Live")
+        v_url = tk.StringVar(value=existing["rtmp_url"] if existing else PRESETS["Facebook Live"])
+        v_key = tk.StringVar(value="")
+        v_vid = tk.StringVar(value=existing.get("video_name", "") if existing else "")
+        v_mode = tk.StringVar(value=existing.get("encoding_mode", "copy") if existing else "copy")
+        v_ori = tk.StringVar(value=existing.get("orientation", "16:9") if existing else "16:9")
+        v_res = tk.StringVar(value=existing.get("resolution", "720p") if existing else "720p")
+
+        frm = tk.Frame(dlg, bg=CARD, padx=16, pady=12)
+        frm.pack(fill="both", expand=True)
+        frm.columnconfigure(1, weight=1)
+
+        vid_names = [v["name"] for v in self._vps_videos_cache]
+
+        def on_plat(_e=None):
+            p = PRESETS.get(v_plat.get(), "")
+            if p:
+                v_url.set(p)
+
+        rows = [
+            ("Channel Name", lambda p: ttk.Entry(p, textvariable=v_name)),
+            ("Platform", lambda p: ttk.Combobox(p, textvariable=v_plat, values=list(PRESETS.keys()), state="readonly")),
+            ("RTMP URL", lambda p: ttk.Entry(p, textvariable=v_url)),
+            ("Stream Key", lambda p: ttk.Entry(p, textvariable=v_key, show="*")),
+            ("VPS Video", lambda p: ttk.Combobox(p, textvariable=v_vid, values=vid_names)),
+            ("Encoding", lambda p: ttk.Combobox(p, textvariable=v_mode, values=["copy", "encode"], state="readonly")),
+            ("Orientation", lambda p: ttk.Combobox(p, textvariable=v_ori, values=["16:9", "9:16"], state="readonly")),
+            ("Resolution", lambda p: ttk.Combobox(p, textvariable=v_res, values=["480p", "720p", "1080p"], state="readonly")),
+        ]
+        for r, (lbl, fn) in enumerate(rows):
+            tk.Label(frm, text=lbl, bg=CARD, fg=MUTED, width=14, anchor="w").grid(row=r, column=0, pady=5)
+            w = fn(frm)
+            w.grid(row=r, column=1, sticky="ew", pady=5)
+            if lbl == "Platform":
+                w.bind("<<ComboboxSelected>>", on_plat)
+
+        if existing:
+            tk.Label(frm, text="(Leave Stream Key blank to keep existing key)", bg=CARD, fg=AMBER, font=("Segoe UI", 8)).grid(row=8, column=1, sticky="w")
+
+        def save():
+            payload = {
+                "name": v_name.get().strip(),
+                "platform": v_plat.get(),
+                "rtmp_url": v_url.get().strip(),
+                "video_name": v_vid.get().strip(),
+                "encoding_mode": v_mode.get(),
+                "orientation": v_ori.get(),
+                "resolution": v_res.get(),
+            }
+            if v_key.get().strip():
+                payload["stream_key"] = v_key.get().strip()
+            try:
+                if existing:
+                    payload["id"] = existing["id"]
+                    self.client.request("/api/channels/update", "POST", payload)
+                else:
+                    self.client.request("/api/channels/add", "POST", payload)
+                self._refresh_channels()
+                dlg.destroy()
+            except Exception as exc:
+                messagebox.showerror("Save Failed", str(exc))
+
+        bf = tk.Frame(frm, bg=CARD)
+        bf.grid(row=9, column=0, columnspan=2, sticky="e", pady=(10, 0))
+        tk.Button(bf, text="Cancel", bg="#334155", fg="#fff", relief="flat", padx=12, pady=5, command=dlg.destroy).pack(side="left", padx=6)
+        tk.Button(bf, text="Save Channel", bg=GREEN, fg="#fff", relief="flat", padx=12, pady=5, command=save).pack(side="left")
+
+    def _selected_channel(self) -> Optional[dict]:
+        sel = self.tree_ch.selection()
+        if not sel:
+            messagebox.showinfo("Select Channel", "Select a channel row first.")
+            return None
+        cid = sel[0]
+        for ch in self._mc_cache:
+            if ch["id"] == cid:
+                return ch
+        return None
+
+    def _edit_selected_channel(self):
+        ch = self._selected_channel()
+        if ch:
+            self._channel_dialog(ch)
+
+    def _upload_to_selected_channel(self):
+        ch = self._selected_channel()
+        if not ch:
+            return
+        f = filedialog.askopenfilename(title=f"Upload Video for {ch['name']}", filetypes=[("Videos", "*.mp4 *.mkv *.mov *.m4v *.ts *.webm"), ("All", "*.*")])
+        if not f:
+            return
+        self.mc_prog["value"] = 0
+        self.lbl_mc_up.config(text=f"Uploading {Path(f).name} -> {ch['name']}...")
+
+        def worker():
+            try:
+                res = self.client.upload_file_chunked(
+                    f, True, False,
+                    lambda s, tot: self.root.after(0, lambda: (
+                        self.mc_prog.configure(value=(s / tot * 100) if tot else 0),
+                        self.lbl_mc_up.configure(text=f"Uploading to {ch['name']}: {(s/tot*100):.1f}%"),
+                    )),
+                    channel_id=ch["id"],
+                )
+                self.root.after(0, lambda: (self.lbl_mc_up.configure(text=res.get("message", "Done!")), self._refresh_channels(), self._refresh_videos()))
+            except Exception as exc:
+                self.root.after(0, lambda: messagebox.showerror("Upload Failed", str(exc)))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _mc_selected(self, action: str):
+        ch = self._selected_channel()
+        if not ch:
+            return
+        try:
+            self.client.request(f"/api/channels/{action}", "POST", {"id": ch["id"]})
+            self._refresh_channels()
+        except Exception as exc:
+            messagebox.showerror("Channel Action Failed", str(exc))
+
+    def _mc_all(self, action: str):
+        try:
+            res = self.client.request(f"/api/channels/{action}", "POST", timeout=10.0)
+            self._refresh_channels()
+            if res.get("errors"):
+                messagebox.showwarning("Some Channels Skipped", "\n".join(res["errors"]))
+        except Exception as exc:
+            messagebox.showerror("Error", str(exc))
+
+    def _delete_selected_channel(self):
+        ch = self._selected_channel()
+        if not ch:
+            return
+        if not messagebox.askyesno("Delete Channel", f"Stop and delete '{ch['name']}'?"):
+            return
+        try:
+            self.client.request("/api/channels/delete", "POST", {"id": ch["id"]})
+            self._refresh_channels()
+        except Exception as exc:
+            messagebox.showerror("Error", str(exc))
+
+    def _view_channel_logs(self):
+        ch = self._selected_channel()
+        if not ch:
+            return
+        try:
+            d = self.client.request(f"/api/channels/logs?id={urllib.parse.quote(ch['id'])}")
+            messagebox.showinfo(f"Logs - {ch['name']}", "\n".join(d.get("logs") or ["No logs yet."])[-3000:])
+        except Exception as exc:
+            messagebox.showerror("Error", str(exc))
+
     def _apply_snap(self, s: dict):
         self.connected = True
         self.lbl_conn.config(text="CONNECTED (VPS)", bg="#14532d", fg="#4ade80")
         st = s.get("status", "IDLE")
-        self.lbl_status.config(text=st, bg={"LIVE": GREEN, "STARTING": AMBER, "RECONNECTING": AMBER, "ERROR": RED}.get(st, "#263042"))
+        ch_live = int(s.get("channels_live") or 0)
+        if ch_live > 0:
+            self.lbl_status.config(text=f"{ch_live} CH LIVE", bg=GREEN)
+        else:
+            self.lbl_status.config(text=st, bg={"LIVE": GREEN, "STARTING": AMBER, "RECONNECTING": AMBER, "ERROR": RED}.get(st, "#263042"))
         running = bool(s.get("running"))
         self.btn_start.config(state="disabled" if running else "normal")
         self.btn_stop.config(state="normal" if running else "disabled")
         stats = s.get("stats") or {}
         self.lbl_stats.config(
-            text=f"Uptime: {fmt_uptime(int(s.get('uptime_sec') or 0))}  |  Bitrate: {stats.get('bitrate','-')}  |  "
-                 f"FPS: {stats.get('fps','-')}  |  Reconnects: {s.get('reconnects',0)}  |  VPS Free Disk: {s.get('disk_free_gb','-')} GB"
+            text=f"Multi-Channels Live: {ch_live}/{s.get('channels_total', 0)}  |  Main Uptime: {fmt_uptime(int(s.get('uptime_sec') or 0))}  |  "
+                 f"Bitrate: {stats.get('bitrate','-')}  |  VPS Free Disk: {s.get('disk_free_gb','-')} GB"
         )
         cfg = s.get("config") or {}
         for item in self.tree_t.get_children():
@@ -645,8 +909,9 @@ class CloudPCApp:
             def w():
                 try:
                     snap = self.client.request("/api/status", timeout=2.5)
+                    ch_data = self.client.request("/api/channels", timeout=2.5)
                     if not self._closing:
-                        self.root.after(0, lambda: self._apply_snap(snap))
+                        self.root.after(0, lambda: (self._apply_snap(snap), self._apply_channels_data(ch_data)))
                 except Exception:
                     if not self._closing:
                         self.root.after(0, lambda: self.lbl_conn.config(text="RECONNECTING...", bg=AMBER, fg="#fff"))
