@@ -127,10 +127,10 @@
       </div>
       <div class="sub" style="margin-top:6px;">Playlist Loop (Optional: hold/tap 2+ same-res videos to avoid 1-clip repetition):</div>
       <select id="mcPlaylist" multiple size="3" style="height:68px;margin-top:4px;"></select>
-      <div class="sub" style="margin-top:6px;">Auto Fresh-Restart (Cycles stream cleanly for fresh YT test impressions):</div>
+      <div class="sub" style="margin-top:6px;">Auto Fresh-Restart (Leave Off for Non-Stop 24/7 Live):</div>
       <select id="mcRestart">
-        <option value="0">Off (Continuous 24/7)</option>
-        <option value="6" selected>Every 6 Hours (Recommended for YT)</option>
+        <option value="0" selected>Off (Non-Stop 24/7 Until Manual Stop)</option>
+        <option value="6">Every 6 Hours (YT Fresh Push)</option>
         <option value="8">Every 8 Hours</option>
         <option value="12">Every 12 Hours</option>
       </select>
@@ -145,13 +145,13 @@
     </div>
 
     <details class="card" style="background:#0f172a;border-color:#1e3a8a;">
-      <summary style="font-weight:700;color:#60a5fa;font-size:0.86rem;cursor:pointer;">YouTube Impressions & Zero-Issue Stream Checklist</summary>
+      <summary style="font-weight:700;color:#60a5fa;font-size:0.86rem;cursor:pointer;">YouTube Impressions & Never-Stop 24/7 Checklist</summary>
       <div class="sub" style="margin-top:8px;line-height:1.5;">
-        1. <b>13500k CBR + Copy Mode:</b> Keeps stream "Excellent" with 0% CPU drop.<br/>
-        2. <b>Use 2+ Video Playlist:</b> Looping 1 short clip forever reduces algorithm reach.<br/>
-        3. <b>6h/8h Fresh Restart:</b> Gives YouTube fresh discovery pushes & keeps stream healthy.<br/>
-        4. <b>Shorts Vertical Live:</b> Use <b>9:16 + 1080p</b> for portrait reels so YT puts them in Shorts Live feed.<br/>
-        5. <b>Title, Custom Thumbnail & Persistent Key:</b> Required in YT/FB Studio so viewers click & keys don't expire.
+        1. <b>13500k CBR (YT) / 4000k (FB) + Copy Mode:</b> Runs at ~2% CPU with zero drops.<br/>
+        2. <b>Facebook 24/7 Setup (Important!):</b> In FB Live Producer turn ON <b>Persistent Stream Key</b> &amp; turn OFF <b>Auto-end if stream stops</b>. Standard FB Live max session limit is ~8 hrs; use a Page Persistent Key so reconnects keep working.<br/>
+        3. <b>Non-Stop 1 Video Loop:</b> Keep <b>Auto Fresh-Restart = Off</b>; VPS Stall Watchdog auto-recovers RTMP freezes in 2s.<br/>
+        4. <b>Shorts Vertical Live:</b> Use <b>9:16 + 1080p</b> for portrait reels + strong Title &amp; Custom Thumbnail.<br/>
+        5. <b>YT Growth (Optional):</b> Add 2+ videos in Playlist or 6h Fresh Restart when you want new YT pushes.
       </div>
     </details>
 
