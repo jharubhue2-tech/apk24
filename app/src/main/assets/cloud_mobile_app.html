@@ -111,6 +111,21 @@
         </select>
       </div>
       <div class="row">
+        <select id="mcRes">
+          <option value="720p">720p</option>
+          <option value="1080p" selected>1080p</option>
+          <option value="1440p">1440p (2K)</option>
+          <option value="480p">480p</option>
+        </select>
+        <select id="mcBit">
+          <option value="3500k">3500k CBR (720p YT)</option>
+          <option value="4500k">4500k CBR (1080p30 YT)</option>
+          <option value="6800k">6800k CBR (1080p60 YT)</option>
+          <option value="10000k">10000k CBR</option>
+          <option value="13500k" selected>13500k CBR (1440p/YT Rec)</option>
+        </select>
+      </div>
+      <div class="row">
         <button class="b-blue" onclick="addChannel()">+ Save Channel</button>
       </div>
       <div class="sub" style="margin-top:10px;">Or Upload New Video Directly for Channel / Library:</div>
@@ -201,12 +216,16 @@
           <option value="480p">480p</option>
           <option value="720p">720p</option>
           <option value="1080p">1080p</option>
+          <option value="1440p">1440p (2K)</option>
         </select>
         <select id="qBit" onchange="saveSet()">
           <option value="1500k">1500k</option>
           <option value="2500k">2500k</option>
           <option value="3500k">3500k</option>
           <option value="4500k">4500k</option>
+          <option value="6800k">6800k</option>
+          <option value="10000k">10000k</option>
+          <option value="13500k">13500k CBR</option>
         </select>
       </div>
     </div>
@@ -337,12 +356,24 @@ async function addChannel() {
       video_name: document.getElementById('mcVidSelect').value,
       encoding_mode: document.getElementById('mcMode').value,
       orientation: document.getElementById('mcOrient').value,
+      resolution: document.getElementById('mcRes').value,
+      video_bitrate: document.getElementById('mcBit').value,
     });
     if (r.ok) {
       document.getElementById('mcName').value = '';
       document.getElementById('mcKey').value = '';
       refreshChannels();
     }
+  } catch (e) { alert(e.message); }
+}
+async function mcReopt(id, vname, ori, res, bit) {
+  if (!vname) return alert('Assign a video first.');
+  if (!confirm(`Re-optimize ${vname} to ${ori} ${res} @ ${bit} CBR and switch to 0% CPU copy mode?`)) return;
+  try {
+    const r = await api('/api/optimize_video', 'POST', {
+      name: vname, orientation: ori, resolution: res, video_bitrate: bit, channel_id: id
+    });
+    document.getElementById('mcUpMsg').textContent = r.message || 'Optimizing...';
   } catch (e) { alert(e.message); }
 }
 async function uploadForMulti() {
@@ -417,7 +448,7 @@ async function refreshChannels() {
           <div class="meta"><b>${c.name}</b> <span class="sub">(${c.platform})</span></div>
           <span class="badge ${stCls}">${stCls}</span>
         </div>
-        <div class="sub" style="margin-top:4px;">Video: <b>${c.video_name || '(none)'}</b> • ${c.encoding_mode} • ${c.orientation}</div>
+        <div class="sub" style="margin-top:4px;">Video: <b>${c.video_name || '(none)'}</b> • ${c.encoding_mode} • ${c.orientation} • ${c.video_bitrate || '2500k'}</div>
         <div class="sub">Key: ${c.masked_url || '(empty)'}</div>
         <div class="sub">Up: ${fmt(c.uptime_sec || 0)} • FPS: ${c.stats?.fps || '-'} • ${c.stats?.bitrate || '-'} • Reconn: ${c.reconnects || 0}</div>
         <div class="row" style="margin-top:6px;">
@@ -428,6 +459,7 @@ async function refreshChannels() {
         <div class="row" style="margin-top:6px;">
           <button class="b-sm" style="background:#238636;flex:1;" ${c.running ? 'disabled' : ''} onclick="mcAct('${c.id}','start')">▶ Start</button>
           <button class="b-sm" style="background:#da3633;flex:1;" ${!c.running ? 'disabled' : ''} onclick="mcAct('${c.id}','stop')">■ Stop</button>
+          <button class="b-sm" style="background:#0284c7;" onclick="mcReopt('${c.id}','${(c.video_name||'').replace(/'/g,"\\'")}','${c.orientation||'9:16'}','${c.resolution||'1080p'}','13500k')">13.5M CBR</button>
           <button class="b-sm" style="background:#334155;" onclick="mcShowLogs('${c.id}','${safeName}')">Logs</button>
           <button class="b-sm" style="background:#7f1d1d;" onclick="if(confirm('Delete channel?')) mcAct('${c.id}','delete')">X</button>
         </div>

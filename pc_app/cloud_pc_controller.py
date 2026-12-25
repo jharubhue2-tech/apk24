@@ -297,6 +297,7 @@ class CloudPCApp:
         r2.pack(fill="x")
         tk.Button(r2, text="▶ Start ALL Channels", bg="#15803d", fg="#fff", font=("Segoe UI", 9, "bold"), relief="flat", padx=12, pady=6, command=lambda: self._mc_all("start_all")).pack(side="left", padx=(0, 6))
         tk.Button(r2, text="■ Stop ALL", bg="#b91c1c", fg="#fff", font=("Segoe UI", 9, "bold"), relief="flat", padx=12, pady=6, command=lambda: self._mc_all("stop_all")).pack(side="left", padx=6)
+        tk.Button(r2, text="Re-Optimize Video (13500k CBR)", bg="#0284c7", fg="#fff", font=("Segoe UI", 9, "bold"), relief="flat", padx=10, pady=6, command=self._reoptimize_selected_channel).pack(side="left", padx=6)
         tk.Button(r2, text="View Channel Logs", bg="#334155", fg="#fff", relief="flat", padx=10, pady=6, command=self._view_channel_logs).pack(side="left", padx=6)
         tk.Button(r2, text="Delete Channel", bg="#7f1d1d", fg="#fff", relief="flat", padx=10, pady=6, command=self._delete_selected_channel).pack(side="right")
 
@@ -441,8 +442,8 @@ class CloudPCApp:
         for var, vals in [
             (self.v_qmode, ["copy", "encode"]),
             (self.v_qori, ["16:9", "9:16"]),
-            (self.v_qres, ["480p", "720p", "1080p"]),
-            (self.v_qbit, ["1500k", "2500k", "3500k", "4500k"]),
+            (self.v_qres, ["480p", "720p", "1080p", "1440p"]),
+            (self.v_qbit, ["1500k", "2500k", "3500k", "4500k", "6800k", "10000k", "13500k"]),
         ]:
             ttk.Combobox(qr, textvariable=var, values=vals, state="readonly", width=13).pack(side="left", padx=5)
         tk.Button(qr, text="Save Quality to VPS", bg=BLUE, fg="#fff", relief="flat", padx=12, pady=4, command=self._save_quality).pack(side="right")
@@ -698,7 +699,7 @@ class CloudPCApp:
                     ch.get("platform", ""),
                     ch.get("video_name") or "(none)",
                     ch.get("masked_url") or "(no key)",
-                    f"{ch.get('encoding_mode','copy')} {ch.get('orientation','16:9')}",
+                    f"{ch.get('encoding_mode','copy')} {ch.get('video_bitrate','2500k')}",
                     ch.get("status", "IDLE"),
                     fmt_uptime(int(ch.get("uptime_sec") or 0)),
                     st.get("bitrate", "-"),
@@ -717,19 +718,20 @@ class CloudPCApp:
 
         dlg = tk.Toplevel(self.root)
         dlg.title("Edit Channel" if existing else "Add Multi-Stream Channel")
-        dlg.geometry("520x390")
+        dlg.geometry("540x430")
         dlg.configure(bg=CARD)
         dlg.transient(self.root)
         dlg.grab_set()
 
         v_name = tk.StringVar(value=existing["name"] if existing else f"Channel {len(self._mc_cache) + 1}")
-        v_plat = tk.StringVar(value=existing["platform"] if existing else "Facebook Live")
-        v_url = tk.StringVar(value=existing["rtmp_url"] if existing else PRESETS["Facebook Live"])
+        v_plat = tk.StringVar(value=existing["platform"] if existing else "YouTube Live")
+        v_url = tk.StringVar(value=existing["rtmp_url"] if existing else PRESETS["YouTube Live"])
         v_key = tk.StringVar(value="")
         v_vid = tk.StringVar(value=existing.get("video_name", "") if existing else "")
         v_mode = tk.StringVar(value=existing.get("encoding_mode", "copy") if existing else "copy")
         v_ori = tk.StringVar(value=existing.get("orientation", "16:9") if existing else "16:9")
-        v_res = tk.StringVar(value=existing.get("resolution", "720p") if existing else "720p")
+        v_res = tk.StringVar(value=existing.get("resolution", "1080p") if existing else "1080p")
+        v_bit = tk.StringVar(value=existing.get("video_bitrate", "13500k") if existing else "13500k")
 
         frm = tk.Frame(dlg, bg=CARD, padx=16, pady=12)
         frm.pack(fill="both", expand=True)
@@ -750,17 +752,18 @@ class CloudPCApp:
             ("VPS Video", lambda p: ttk.Combobox(p, textvariable=v_vid, values=vid_names)),
             ("Encoding", lambda p: ttk.Combobox(p, textvariable=v_mode, values=["copy", "encode"], state="readonly")),
             ("Orientation", lambda p: ttk.Combobox(p, textvariable=v_ori, values=["16:9", "9:16"], state="readonly")),
-            ("Resolution", lambda p: ttk.Combobox(p, textvariable=v_res, values=["480p", "720p", "1080p"], state="readonly")),
+            ("Resolution", lambda p: ttk.Combobox(p, textvariable=v_res, values=["480p", "720p", "1080p", "1440p"], state="readonly")),
+            ("Bitrate (CBR)", lambda p: ttk.Combobox(p, textvariable=v_bit, values=["2500k", "3500k", "4500k", "6800k", "10000k", "13500k"])),
         ]
         for r, (lbl, fn) in enumerate(rows):
-            tk.Label(frm, text=lbl, bg=CARD, fg=MUTED, width=14, anchor="w").grid(row=r, column=0, pady=5)
+            tk.Label(frm, text=lbl, bg=CARD, fg=MUTED, width=14, anchor="w").grid(row=r, column=0, pady=4)
             w = fn(frm)
-            w.grid(row=r, column=1, sticky="ew", pady=5)
+            w.grid(row=r, column=1, sticky="ew", pady=4)
             if lbl == "Platform":
                 w.bind("<<ComboboxSelected>>", on_plat)
 
         if existing:
-            tk.Label(frm, text="(Leave Stream Key blank to keep existing key)", bg=CARD, fg=AMBER, font=("Segoe UI", 8)).grid(row=8, column=1, sticky="w")
+            tk.Label(frm, text="(Leave Stream Key blank to keep existing key)", bg=CARD, fg=AMBER, font=("Segoe UI", 8)).grid(row=9, column=1, sticky="w")
 
         def save():
             payload = {
@@ -771,6 +774,7 @@ class CloudPCApp:
                 "encoding_mode": v_mode.get(),
                 "orientation": v_ori.get(),
                 "resolution": v_res.get(),
+                "video_bitrate": v_bit.get().strip() or "13500k",
             }
             if v_key.get().strip():
                 payload["stream_key"] = v_key.get().strip()
@@ -786,7 +790,7 @@ class CloudPCApp:
                 messagebox.showerror("Save Failed", str(exc))
 
         bf = tk.Frame(frm, bg=CARD)
-        bf.grid(row=9, column=0, columnspan=2, sticky="e", pady=(10, 0))
+        bf.grid(row=10, column=0, columnspan=2, sticky="e", pady=(10, 0))
         tk.Button(bf, text="Cancel", bg="#334155", fg="#fff", relief="flat", padx=12, pady=5, command=dlg.destroy).pack(side="left", padx=6)
         tk.Button(bf, text="Save Channel", bg=GREEN, fg="#fff", relief="flat", padx=12, pady=5, command=save).pack(side="left")
 
@@ -850,6 +854,36 @@ class CloudPCApp:
                 messagebox.showwarning("Some Channels Skipped", "\n".join(res["errors"]))
         except Exception as exc:
             messagebox.showerror("Error", str(exc))
+
+    def _reoptimize_selected_channel(self):
+        ch = self._selected_channel()
+        if not ch:
+            return
+        vname = ch.get("video_name", "")
+        if not vname:
+            messagebox.showwarning("No Video", "Assign a video to this channel first.")
+            return
+        bit = ch.get("video_bitrate") or "13500k"
+        res = ch.get("resolution") or "1080p"
+        ori = ch.get("orientation") or "9:16"
+        if not messagebox.askyesno(
+            "Re-Optimize Video to CBR",
+            f"Re-encode '{vname}' on VPS to {ori} {res} @ {bit} strict CBR and switch '{ch['name']}' to 0% CPU copy mode?\n\n(Stream will auto-restart once optimization finishes.)",
+        ):
+            return
+        try:
+            r = self.client.request("/api/optimize_video", "POST", {
+                "name": vname,
+                "orientation": ori,
+                "resolution": res,
+                "fps": int(ch.get("fps") or 30),
+                "video_bitrate": bit,
+                "channel_id": ch["id"],
+            })
+            self.lbl_mc_up.config(text=r.get("message", "Re-optimizing on VPS..."))
+            messagebox.showinfo("Optimizing on VPS", r.get("message", "Started!"))
+        except Exception as exc:
+            messagebox.showerror("Optimize Error", str(exc))
 
     def _delete_selected_channel(self):
         ch = self._selected_channel()
