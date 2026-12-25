@@ -303,7 +303,13 @@ class CloudPCApp:
 
         self.mc_prog = ttk.Progressbar(c, mode="determinate")
         self.mc_prog.pack(fill="x", pady=(8, 2))
-        self.lbl_mc_up = tk.Label(c, text="Tip: Use 'copy' mode so 10+ simultaneous channels run smoothly on 4 vCPU!", bg=CARD, fg=MUTED, font=("Segoe UI", 8))
+        self.lbl_mc_up = tk.Label(
+            c,
+            text="Tip: Use 'copy' @ 13500k CBR (0% CPU). For YT Impressions: add 2+ videos (Playlist), 6-8h Fresh Restart, strong Title/Thumbnail & Persistent Key.",
+            bg=CARD,
+            fg=MUTED,
+            font=("Segoe UI", 8),
+        )
         self.lbl_mc_up.pack(anchor="w")
 
         self._mc_cache = []
@@ -692,14 +698,20 @@ class CloudPCApp:
             self.tree_ch.delete(item)
         for ch in chs:
             st = ch.get("stats") or {}
+            pl = ch.get("playlist_videos") or []
+            vid_lbl = ch.get("video_name") or "(none)"
+            if len(pl) >= 2:
+                vid_lbl = f"{pl[0]} [+{len(pl)-1} playlist]"
+            fr_h = int(ch.get("fresh_restart_hours") or 0)
+            mode_lbl = f"{ch.get('encoding_mode','copy')} {ch.get('video_bitrate','2500k')}" + (f" ({fr_h}h)" if fr_h > 0 else "")
             self.tree_ch.insert(
                 "", "end", iid=ch["id"],
                 values=(
                     ch.get("name", ""),
                     ch.get("platform", ""),
-                    ch.get("video_name") or "(none)",
+                    vid_lbl,
                     ch.get("masked_url") or "(no key)",
-                    f"{ch.get('encoding_mode','copy')} {ch.get('video_bitrate','2500k')}",
+                    mode_lbl,
                     ch.get("status", "IDLE"),
                     fmt_uptime(int(ch.get("uptime_sec") or 0)),
                     st.get("bitrate", "-"),
@@ -718,7 +730,7 @@ class CloudPCApp:
 
         dlg = tk.Toplevel(self.root)
         dlg.title("Edit Channel" if existing else "Add Multi-Stream Channel")
-        dlg.geometry("540x430")
+        dlg.geometry("580x530")
         dlg.configure(bg=CARD)
         dlg.transient(self.root)
         dlg.grab_set()
@@ -732,6 +744,8 @@ class CloudPCApp:
         v_ori = tk.StringVar(value=existing.get("orientation", "16:9") if existing else "16:9")
         v_res = tk.StringVar(value=existing.get("resolution", "1080p") if existing else "1080p")
         v_bit = tk.StringVar(value=existing.get("video_bitrate", "13500k") if existing else "13500k")
+        v_playlist = tk.StringVar(value=", ".join(existing.get("playlist_videos") or []) if existing else "")
+        v_restart = tk.StringVar(value=str(int(existing.get("fresh_restart_hours", 0) or 0)) if existing else "0")
 
         frm = tk.Frame(dlg, bg=CARD, padx=16, pady=12)
         frm.pack(fill="both", expand=True)
@@ -744,6 +758,41 @@ class CloudPCApp:
             if p:
                 v_url.set(p)
 
+        def pick_playlist():
+            if not vid_names:
+                messagebox.showinfo("No Videos", "No videos found on VPS yet.", parent=dlg)
+                return
+            pdlg = tk.Toplevel(dlg)
+            pdlg.title("Pick 2+ Playlist Videos (Same Resolution/Bitrate)")
+            pdlg.geometry("420x340")
+            pdlg.configure(bg=CARD)
+            pdlg.transient(dlg)
+            pdlg.grab_set()
+            tk.Label(pdlg, text="Select 2+ videos to loop sequentially:", bg=CARD, fg=FG, font=("Segoe UI", 9, "bold")).pack(anchor="w", padx=12, pady=(10, 4))
+            lb = tk.Listbox(pdlg, selectmode="multiple", bg="#0f172a", fg=FG, selectbackground=BLUE, relief="flat")
+            lb.pack(fill="both", expand=True, padx=12, pady=4)
+            cur = {x.strip() for x in v_playlist.get().split(",") if x.strip()}
+            for i, vn in enumerate(vid_names):
+                lb.insert("end", vn)
+                if vn in cur:
+                    lb.selection_set(i)
+
+            def apply_pl():
+                picked = [vid_names[i] for i in lb.curselection()]
+                v_playlist.set(", ".join(picked))
+                if picked and not v_vid.get().strip():
+                    v_vid.set(picked[0])
+                pdlg.destroy()
+
+            tk.Button(pdlg, text="Apply Playlist", bg=GREEN, fg="#fff", relief="flat", padx=12, pady=6, command=apply_pl).pack(pady=8)
+
+        def make_playlist_row(parent):
+            f = tk.Frame(parent, bg=CARD)
+            f.columnconfigure(0, weight=1)
+            ttk.Entry(f, textvariable=v_playlist).grid(row=0, column=0, sticky="ew")
+            tk.Button(f, text="Pick...", bg="#334155", fg="#fff", relief="flat", padx=8, pady=2, command=pick_playlist).grid(row=0, column=1, padx=(6, 0))
+            return f
+
         rows = [
             ("Channel Name", lambda p: ttk.Entry(p, textvariable=v_name)),
             ("Platform", lambda p: ttk.Combobox(p, textvariable=v_plat, values=list(PRESETS.keys()), state="readonly")),
@@ -754,27 +803,37 @@ class CloudPCApp:
             ("Orientation", lambda p: ttk.Combobox(p, textvariable=v_ori, values=["16:9", "9:16"], state="readonly")),
             ("Resolution", lambda p: ttk.Combobox(p, textvariable=v_res, values=["480p", "720p", "1080p", "1440p"], state="readonly")),
             ("Bitrate (CBR)", lambda p: ttk.Combobox(p, textvariable=v_bit, values=["2500k", "3500k", "4500k", "6800k", "10000k", "13500k"])),
+            ("Playlist (2+ Vids)", make_playlist_row),
+            ("Fresh Restart (h)", lambda p: ttk.Combobox(p, textvariable=v_restart, values=["0", "6", "8", "12"], state="readonly")),
         ]
         for r, (lbl, fn) in enumerate(rows):
-            tk.Label(frm, text=lbl, bg=CARD, fg=MUTED, width=14, anchor="w").grid(row=r, column=0, pady=4)
+            tk.Label(frm, text=lbl, bg=CARD, fg=MUTED, width=15, anchor="w").grid(row=r, column=0, pady=4)
             w = fn(frm)
             w.grid(row=r, column=1, sticky="ew", pady=4)
             if lbl == "Platform":
                 w.bind("<<ComboboxSelected>>", on_plat)
 
         if existing:
-            tk.Label(frm, text="(Leave Stream Key blank to keep existing key)", bg=CARD, fg=AMBER, font=("Segoe UI", 8)).grid(row=9, column=1, sticky="w")
+            tk.Label(frm, text="(Leave Stream Key blank to keep existing key)", bg=CARD, fg=AMBER, font=("Segoe UI", 8)).grid(row=11, column=1, sticky="w")
 
         def save():
+            pl_list = [x.strip() for x in v_playlist.get().split(",") if x.strip()]
+            vid_val = v_vid.get().strip() or (pl_list[0] if pl_list else "")
+            try:
+                restart_h = int(v_restart.get().strip() or "0")
+            except ValueError:
+                restart_h = 0
             payload = {
                 "name": v_name.get().strip(),
                 "platform": v_plat.get(),
                 "rtmp_url": v_url.get().strip(),
-                "video_name": v_vid.get().strip(),
+                "video_name": vid_val,
                 "encoding_mode": v_mode.get(),
                 "orientation": v_ori.get(),
                 "resolution": v_res.get(),
                 "video_bitrate": v_bit.get().strip() or "13500k",
+                "playlist_videos": pl_list,
+                "fresh_restart_hours": restart_h,
             }
             if v_key.get().strip():
                 payload["stream_key"] = v_key.get().strip()
@@ -790,7 +849,7 @@ class CloudPCApp:
                 messagebox.showerror("Save Failed", str(exc))
 
         bf = tk.Frame(frm, bg=CARD)
-        bf.grid(row=10, column=0, columnspan=2, sticky="e", pady=(10, 0))
+        bf.grid(row=12, column=0, columnspan=2, sticky="e", pady=(10, 0))
         tk.Button(bf, text="Cancel", bg="#334155", fg="#fff", relief="flat", padx=12, pady=5, command=dlg.destroy).pack(side="left", padx=6)
         tk.Button(bf, text="Save Channel", bg=GREEN, fg="#fff", relief="flat", padx=12, pady=5, command=save).pack(side="left")
 

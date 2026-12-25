@@ -125,6 +125,15 @@
           <option value="13500k" selected>13500k CBR (1440p/YT Rec)</option>
         </select>
       </div>
+      <div class="sub" style="margin-top:6px;">Playlist Loop (Optional: hold/tap 2+ same-res videos to avoid 1-clip repetition):</div>
+      <select id="mcPlaylist" multiple size="3" style="height:68px;margin-top:4px;"></select>
+      <div class="sub" style="margin-top:6px;">Auto Fresh-Restart (Cycles stream cleanly for fresh YT test impressions):</div>
+      <select id="mcRestart">
+        <option value="0">Off (Continuous 24/7)</option>
+        <option value="6" selected>Every 6 Hours (Recommended for YT)</option>
+        <option value="8">Every 8 Hours</option>
+        <option value="12">Every 12 Hours</option>
+      </select>
       <div class="row">
         <button class="b-blue" onclick="addChannel()">+ Save Channel</button>
       </div>
@@ -135,9 +144,38 @@
       <div id="mcUpMsg" class="sub" style="margin-top:5px;"></div>
     </div>
 
+    <details class="card" style="background:#0f172a;border-color:#1e3a8a;">
+      <summary style="font-weight:700;color:#60a5fa;font-size:0.86rem;cursor:pointer;">YouTube Impressions & Zero-Issue Stream Checklist</summary>
+      <div class="sub" style="margin-top:8px;line-height:1.5;">
+        1. <b>13500k CBR + Copy Mode:</b> Keeps stream "Excellent" with 0% CPU drop.<br/>
+        2. <b>Use 2+ Video Playlist:</b> Looping 1 short clip forever reduces algorithm reach.<br/>
+        3. <b>6h/8h Fresh Restart:</b> Gives YouTube fresh discovery pushes & keeps stream healthy.<br/>
+        4. <b>Shorts Vertical Live:</b> Use <b>9:16 + 1080p</b> for portrait reels so YT puts them in Shorts Live feed.<br/>
+        5. <b>Title, Custom Thumbnail & Persistent Key:</b> Required in YT/FB Studio so viewers click & keys don't expire.
+      </div>
+    </details>
+
     <div class="card">
       <div class="ctitle">Your Channels (Run 10+ Simultaneously)</div>
       <div id="channelsList" class="sub">No channels added yet. Add your first channel above!</div>
+    </div>
+
+    <div id="mcEditCard" class="card" style="display:none;border-color:#38bdf8;">
+      <div class="ctitle" id="mcEditTitle">Edit Playlist & Timer</div>
+      <input id="mcEditId" type="hidden" />
+      <div class="sub">Fresh Restart Every:</div>
+      <select id="mcEditRestart">
+        <option value="0">Off (Continuous 24/7)</option>
+        <option value="6">Every 6 Hours (YT Recommended)</option>
+        <option value="8">Every 8 Hours</option>
+        <option value="12">Every 12 Hours</option>
+      </select>
+      <div class="sub" style="margin-top:6px;">Playlist Videos (Check 2+ videos of same resolution):</div>
+      <div id="mcEditChecks" style="max-height:140px;overflow-y:auto;margin:6px 0;"></div>
+      <div class="row">
+        <button class="b-green" onclick="saveChannelEdit()">Save Playlist & Timer</button>
+        <button class="b-gray" onclick="document.getElementById('mcEditCard').style.display='none'">Close</button>
+      </div>
     </div>
 
     <div id="mcLogCard" class="card" style="display:none;">
@@ -348,20 +386,26 @@ async function chunkedUpload(file, opt, autostart, channelId, progEl, barEl, msg
 // --- Multi-Channel Actions ---
 async function addChannel() {
   try {
+    const plSel = document.getElementById('mcPlaylist');
+    const pl = Array.from(plSel.selectedOptions || []).map(o => o.value).filter(Boolean);
+    const vid = document.getElementById('mcVidSelect').value || (pl.length ? pl[0] : '');
     const r = await api('/api/channels/add', 'POST', {
       name: document.getElementById('mcName').value.trim() || undefined,
       platform: document.getElementById('mcPlat').value,
       rtmp_url: document.getElementById('mcUrl').value.trim(),
       stream_key: document.getElementById('mcKey').value.trim(),
-      video_name: document.getElementById('mcVidSelect').value,
+      video_name: vid,
       encoding_mode: document.getElementById('mcMode').value,
       orientation: document.getElementById('mcOrient').value,
       resolution: document.getElementById('mcRes').value,
       video_bitrate: document.getElementById('mcBit').value,
+      playlist_videos: pl,
+      fresh_restart_hours: parseInt(document.getElementById('mcRestart').value || '0', 10),
     });
     if (r.ok) {
       document.getElementById('mcName').value = '';
       document.getElementById('mcKey').value = '';
+      Array.from(plSel.options || []).forEach(o => { o.selected = false; });
       refreshChannels();
     }
   } catch (e) { alert(e.message); }
@@ -421,15 +465,51 @@ async function mcShowLogs(id, name) {
     el.scrollTop = el.scrollHeight;
   } catch (e) {}
 }
+let lastMcData = { channels: [], videos: [] };
+function mcOpenEdit(id) {
+  const ch = (lastMcData.channels || []).find(x => x.id === id);
+  if (!ch) return;
+  document.getElementById('mcEditId').value = id;
+  document.getElementById('mcEditTitle').textContent = 'Edit Playlist & Timer: ' + ch.name;
+  document.getElementById('mcEditRestart').value = String(ch.fresh_restart_hours || 0);
+  const curPl = new Set(ch.playlist_videos || []);
+  const box = document.getElementById('mcEditChecks');
+  box.innerHTML = (lastMcData.videos || []).map(v => {
+    const chk = curPl.has(v.name) ? 'checked' : '';
+    return `<label class="chk" style="margin:3px 0;"><input type="checkbox" name="edPlChk" value="${v.name}" ${chk} /> ${v.name} (${v.size_mb} MB)</label>`;
+  }).join('') || '<div class="sub">No videos on VPS yet.</div>';
+  document.getElementById('mcEditCard').style.display = 'block';
+  document.getElementById('mcEditCard').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+async function saveChannelEdit() {
+  const id = document.getElementById('mcEditId').value;
+  if (!id) return;
+  const pl = Array.from(document.querySelectorAll('input[name="edPlChk"]:checked')).map(el => el.value);
+  const restartH = parseInt(document.getElementById('mcEditRestart').value || '0', 10);
+  const payload = { id, playlist_videos: pl, fresh_restart_hours: restartH };
+  if (pl.length) payload.video_name = pl[0];
+  try {
+    await api('/api/channels/update', 'POST', payload);
+    document.getElementById('mcEditCard').style.display = 'none';
+    refreshChannels();
+  } catch (e) { alert(e.message); }
+}
 async function refreshChannels() {
   try {
     const d = await api('/api/channels');
+    lastMcData = d;
     const vids = d.videos || [];
     const sel = document.getElementById('mcVidSelect');
     const prev = sel.value;
     sel.innerHTML = '<option value="">-- Select video from VPS --</option>' +
       vids.map(v => `<option value="${v.name}">${v.name} (${v.size_mb} MB)</option>`).join('');
     if (prev) sel.value = prev;
+
+    const plSel = document.getElementById('mcPlaylist');
+    if (plSel) {
+      const prevPl = new Set(Array.from(plSel.selectedOptions || []).map(o => o.value));
+      plSel.innerHTML = vids.map(v => `<option value="${v.name}" ${prevPl.has(v.name) ? 'selected' : ''}>${v.name} (${v.size_mb} MB)</option>`).join('');
+    }
 
     const chs = d.channels || [];
     document.getElementById('mcSummary').textContent =
@@ -443,12 +523,15 @@ async function refreshChannels() {
       const vidOpts = vids.map(v => `<option value="${v.name}" ${c.video_name === v.name ? 'selected' : ''}>${v.name}</option>`).join('');
       const stCls = c.status || 'IDLE';
       const safeName = (c.name || '').replace(/'/g, "\\'");
+      const plCount = (c.playlist_videos || []).length;
+      const plTxt = plCount >= 2 ? ` • Playlist: ${plCount} vids` : '';
+      const frTxt = (c.fresh_restart_hours || 0) > 0 ? ` • Restart: ${c.fresh_restart_hours}h` : '';
       return `<div class="ch-card ${stCls}">
         <div class="ch-head">
           <div class="meta"><b>${c.name}</b> <span class="sub">(${c.platform})</span></div>
           <span class="badge ${stCls}">${stCls}</span>
         </div>
-        <div class="sub" style="margin-top:4px;">Video: <b>${c.video_name || '(none)'}</b> • ${c.encoding_mode} • ${c.orientation} • ${c.video_bitrate || '2500k'}</div>
+        <div class="sub" style="margin-top:4px;">Video: <b>${c.video_name || '(none)'}</b> • ${c.encoding_mode} • ${c.orientation} • ${c.video_bitrate || '2500k'}${plTxt}${frTxt}</div>
         <div class="sub">Key: ${c.masked_url || '(empty)'}</div>
         <div class="sub">Up: ${fmt(c.uptime_sec || 0)} • FPS: ${c.stats?.fps || '-'} • ${c.stats?.bitrate || '-'} • Reconn: ${c.reconnects || 0}</div>
         <div class="row" style="margin-top:6px;">
@@ -459,7 +542,8 @@ async function refreshChannels() {
         <div class="row" style="margin-top:6px;">
           <button class="b-sm" style="background:#238636;flex:1;" ${c.running ? 'disabled' : ''} onclick="mcAct('${c.id}','start')">▶ Start</button>
           <button class="b-sm" style="background:#da3633;flex:1;" ${!c.running ? 'disabled' : ''} onclick="mcAct('${c.id}','stop')">■ Stop</button>
-          <button class="b-sm" style="background:#0284c7;" onclick="mcReopt('${c.id}','${(c.video_name||'').replace(/'/g,"\\'")}','${c.orientation||'9:16'}','${c.resolution||'1080p'}','13500k')">13.5M CBR</button>
+          <button class="b-sm" style="background:#0284c7;" onclick="mcReopt('${c.id}','${(c.video_name||'').replace(/'/g,"\\'")}','${c.orientation||'9:16'}','${c.resolution||'1080p'}','13500k')">13.5M</button>
+          <button class="b-sm" style="background:#4f46e5;" onclick="mcOpenEdit('${c.id}')">Playlist</button>
           <button class="b-sm" style="background:#334155;" onclick="mcShowLogs('${c.id}','${safeName}')">Logs</button>
           <button class="b-sm" style="background:#7f1d1d;" onclick="if(confirm('Delete channel?')) mcAct('${c.id}','delete')">X</button>
         </div>
